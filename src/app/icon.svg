@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="mochiIcon" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FFB199" />
+      <stop offset="65%" stop-color="#FF7A59" />
+      <stop offset="100%" stop-color="#E15334" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#F8F9FB" />
+  <path d="M16 26L13 13L25 19Z" fill="#FF7A59" />
+  <path d="M48 26L51 13L39 19Z" fill="#FF7A59" />
+  <rect x="10" y="15" width="44" height="40" rx="20" fill="url(#mochiIcon)" />
+  <circle cx="24" cy="34" r="3" fill="#1F2937" />
+  <circle cx="40" cy="34" r="3" fill="#1F2937" />
+  <path d="M28 40Q32 44 36 40" fill="none" stroke="#1F2937" stroke-width="2.6" stroke-linecap="round" />
+</svg>

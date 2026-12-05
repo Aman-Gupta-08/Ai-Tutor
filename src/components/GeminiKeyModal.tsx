@@ -58,11 +58,15 @@ export function GeminiKeyModal({
       headers["x-gemini-api-key"] = trimmed;
     }
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+
     try {
       const response = await fetch("/api/gemini/validate", {
         method: "POST",
         headers,
         body: "{}",
+        signal: controller.signal,
       });
       const payload = (await response.json()) as ValidateApiResponse;
       if (!response.ok || !payload.success || !payload.data?.ok) {
@@ -90,10 +94,15 @@ export function GeminiKeyModal({
         hasPersonalKey: Boolean(trimmed),
         verified: true,
       });
-    } catch {
+    } catch (err) {
       setStatusKind("error");
-      setStatusMessage("Network error checking /api/gemini/validate.");
+      setStatusMessage(
+        err instanceof Error && err.name === "AbortError"
+          ? "Verification timed out after 12 seconds. Check network or try again."
+          : "Network error checking /api/gemini/validate."
+      );
     } finally {
+      clearTimeout(timeoutId);
       setIsChecking(false);
     }
   }

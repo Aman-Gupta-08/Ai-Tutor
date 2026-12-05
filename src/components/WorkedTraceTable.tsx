@@ -43,6 +43,9 @@ export function WorkedTraceTable({
           </tbody>
         </table>
       </div>
+      <p className="mt-1.5 text-[11px] font-medium text-[#6E5347] sm:hidden">
+        ↔ Swipe table horizontally to inspect full Decision trace
+      </p>
       <p className="mt-3 text-xs text-[#6E5347]">
         <span className="font-semibold text-[#2C1B14]">Trace Summary:</span>{" "}
         <code className="font-mono">mid</code> sequence{" "}

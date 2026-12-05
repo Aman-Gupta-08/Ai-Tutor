@@ -539,7 +539,7 @@ export function TutorChatPane({
 
       <form
         onSubmit={handleFormSubmit}
-        className="sticky bottom-0 z-10 border-t border-[#EAD5C8] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6"
+        className="sticky bottom-0 z-10 border-t border-[#EAD5C8] bg-white p-4 pb-[max(4.75rem,env(safe-area-inset-bottom))] sm:pb-4 md:px-6"
       >
         <div className="mb-2.5 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <span className="mr-1 shrink-0 text-[11px] font-medium text-[#6E5347]">

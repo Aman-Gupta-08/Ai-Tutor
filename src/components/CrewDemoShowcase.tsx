@@ -160,7 +160,7 @@ export function CrewDemoShowcase({
   return (
     <div
       id="live-demo"
-      className="tinycrew-card mx-auto mt-10 max-w-4xl overflow-hidden p-4 md:p-6 lg:p-8"
+      className="tinycrew-card mx-auto mt-10 max-w-4xl scroll-mt-24 overflow-hidden p-4 md:p-6 lg:p-8"
     >
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div

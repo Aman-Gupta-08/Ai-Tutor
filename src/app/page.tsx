@@ -83,7 +83,7 @@ export default function TinycrewHomePage() {
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
       <HomeNavbar />
 
-      <section className="mx-auto max-w-6xl p-4 pt-8 pb-10 md:p-6 md:pt-12 md:pb-12 lg:p-8 lg:pt-14">
+      <section className="mx-auto max-w-6xl px-4 pt-10 pb-10 md:px-6 md:pt-14 md:pb-12 lg:px-8 lg:pt-16">
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs">
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -172,7 +172,7 @@ export default function TinycrewHomePage() {
 
       <section
         id="how-it-works"
-        className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8"
+        className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 md:px-6 md:py-12 lg:px-8"
       >
         <div className="mb-8 text-center">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -213,7 +213,7 @@ export default function TinycrewHomePage() {
 
       <section
         id="subjects"
-        className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8"
+        className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 md:px-6 md:py-12 lg:px-8"
       >
         <div className="mb-8 flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
           <div>

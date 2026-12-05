@@ -1,10 +1,12 @@
 import {
   handleGeminiRouteError,
+  jsonError,
   jsonSuccess,
   requireGeminiClient,
 } from "@/lib/apiHelpers";
 
 export const maxDuration = 30;
+const VALIDATE_TIMEOUT_MS = 10000;
 
 export async function POST(request: Request): Promise<Response> {
   const gemini = requireGeminiClient(
@@ -19,10 +21,11 @@ export async function POST(request: Request): Promise<Response> {
   try {
     await gemini.ai.models.generateContent({
       model: gemini.model,
-      contents: "Reply with the single word OK.",
+      contents: "Reply with OK.",
       config: {
-        maxOutputTokens: 8,
+        maxOutputTokens: 64,
         temperature: 0,
+        abortSignal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
       },
     });
 
@@ -32,6 +35,17 @@ export async function POST(request: Request): Promise<Response> {
       model: gemini.model,
     });
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+    ) {
+      return jsonError(
+        504,
+        "GEMINI_VALIDATE_TIMEOUT",
+        "Gemini verification timed out after 10s. Please try again."
+      );
+    }
+
     return handleGeminiRouteError(error, {
       routeLabel: "api/gemini/validate",
       rateLimitCode: "GEMINI_RATE_LIMITED",
