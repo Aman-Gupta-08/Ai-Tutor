@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 import { SummaryCard } from "@/components/SummaryCard";
+import { TutorMessageList } from "@/components/TutorMessageList";
 import { getMaxHints, MAX_TURNS } from "@/lib/stateMachine";
 import type { ConceptCardData, RunState } from "@/lib/types";
 
@@ -14,7 +15,7 @@ export const TUTOR_MODES = [
 
 export type TutorActivityMode = (typeof TUTOR_MODES)[number];
 
-interface TutorChatPaneProps {
+export interface TutorChatPaneProps {
   activeTopic: ConceptCardData;
   tutorMode: TutorActivityMode;
   onTutorModeChange: (mode: TutorActivityMode) => void;
@@ -99,38 +100,6 @@ function CheckIcon() {
   );
 }
 
-function displayActionBadge(badge?: string): string | undefined {
-  if (!badge) {
-    return undefined;
-  }
-  if (badge === "Redirect") {
-    return "Study Focus Redirect";
-  }
-  return badge;
-}
-
-function getActionBadgeStyle(badge?: string): string {
-  if (!badge) {
-    return "bg-[#F9E6DC] text-[#5B4236]";
-  }
-  if (badge === "Complete") {
-    return "bg-emerald-100 text-emerald-800";
-  }
-  if (badge.startsWith("Hint")) {
-    return "bg-amber-100 text-amber-800";
-  }
-  if (badge === "Clarifying Question") {
-    return "bg-sky-100 text-sky-800";
-  }
-  if (badge === "Redirect" || badge === "Study Focus Redirect") {
-    return "bg-amber-200 text-amber-950";
-  }
-  if (badge === "Worked Solution") {
-    return "bg-[#F9E6DC] text-[#C85B32]";
-  }
-  return "bg-[#F9E6DC] text-[#5B4236]";
-}
-
 export function TutorChatPane({
   activeTopic,
   tutorMode,
@@ -158,10 +127,9 @@ export function TutorChatPane({
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inputDisabled) {
-      return;
+    if (!inputDisabled) {
+      onSubmitMessage();
     }
-    onSubmitMessage();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -212,7 +180,6 @@ export function TutorChatPane({
       aria-label="Brainy Tutor Socratic Workspace"
       className="flex flex-col rounded-2xl border border-[#EAD5C8] bg-white shadow-sm"
     >
-      {/* Header Controls: Mobile Pane Switcher, Mode Switcher, 3-Turn Stepper, Hint Tokens, Show Solution */}
       <div className="space-y-3 border-b border-[#F3E2D8] p-4 md:px-6 md:py-4">
         <div
           role="tablist"
@@ -275,15 +242,11 @@ export function TutorChatPane({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* 3-Turn Progress Stepper */}
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold text-[#6E5347]">
               Turn {state.turnCount}/{MAX_TURNS}
             </span>
-            <ol
-              aria-label="Turn progress"
-              className="flex items-center gap-1.5"
-            >
+            <ol aria-label="Turn progress" className="flex items-center gap-1.5">
               {[1, 2, 3].map((step) => {
                 const isDone = step <= state.turnCount;
                 const isActive =
@@ -318,7 +281,6 @@ export function TutorChatPane({
             </ol>
           </div>
 
-          {/* Interactive Hint Tokens */}
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-semibold text-[#6E5347]">
               Hints: {state.hintCount} / {maxHints}
@@ -358,83 +320,14 @@ export function TutorChatPane({
         </div>
       </div>
 
-      {/* Chat Stream */}
       <div className="flex-1 space-y-4 p-4 md:p-6">
-        {state.messages.length === 0 ? (
-          <div className="flex items-start gap-3 rounded-xl border border-dashed border-[#D9B8A6] bg-[#FDF2EC] p-4 text-sm leading-relaxed text-[#5B4236]">
-            <img
-              src="/images/mascot-hero.jpg"
-              alt="Brainy Tutor mascot"
-              className="h-10 w-10 shrink-0 rounded-full border border-[#EAD5C8] object-cover"
-            />
-            <div>
-              <p className="font-bold text-[#2C1B14]">
-                Brainy Tutor Coach · {tutorMode}
-              </p>
-              <p className="mt-1">
-                {activeTopic.starterPrompt ??
-                  `Explain your reasoning for: ${activeTopic.practiceQuestion}`}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4" role="log" aria-live="polite">
-            {state.messages.map((message) => {
-              const isLearner = message.role === "learner";
-              const isStudyFocusRedirect =
-                !isLearner && message.actionBadge === "Redirect";
-              const badgeText = displayActionBadge(message.actionBadge);
+        <TutorMessageList
+          messages={state.messages}
+          tutorMode={tutorMode}
+          starterPrompt={activeTopic.starterPrompt}
+          practiceQuestion={activeTopic.practiceQuestion}
+        />
 
-              return (
-                <div
-                  key={message.id}
-                  className={`animate-message-in flex ${
-                    isLearner ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  <div
-                    className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                      isLearner
-                        ? "bg-[#2C1B14] text-[#FDF2EC]"
-                        : isStudyFocusRedirect
-                          ? "border-2 border-amber-300 bg-amber-50 text-amber-950 shadow-2xs"
-                          : "border border-[#EAD5C8] bg-[#FFF5F0] text-[#2C1B14] shadow-2xs"
-                    }`}
-                  >
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span
-                        className={`text-[11px] font-semibold tracking-wide uppercase ${
-                          isLearner
-                            ? "text-[#E2C6B5]"
-                            : isStudyFocusRedirect
-                              ? "text-amber-800"
-                              : "text-[#6E5347]"
-                        }`}
-                      >
-                        {isLearner ? "You" : "Brainy Tutor"}
-                      </span>
-                      {!isLearner && badgeText && (
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${getActionBadgeStyle(badgeText)}`}
-                        >
-                          {badgeText}
-                        </span>
-                      )}
-                    </div>
-                    <p className="whitespace-pre-wrap">{message.content}</p>
-                    {isStudyFocusRedirect && (
-                      <p className="mt-1.5 text-[11px] font-medium text-amber-800">
-                        Study-Only Focus Rule: This turn did not use a hint.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Loading / Thinking Indicator */}
         {isLoading && (
           <div
             role="status"
@@ -465,7 +358,6 @@ export function TutorChatPane({
           </div>
         )}
 
-        {/* End-of-Run Summary */}
         {state.isCompleted && state.summary && (
           <SummaryCard
             summary={state.summary}
@@ -479,7 +371,6 @@ export function TutorChatPane({
         <div ref={chatEndRef} />
       </div>
 
-      {/* Subject-Aware Quick-Start & Symbol Chips + Input Form */}
       <form
         onSubmit={handleFormSubmit}
         className="sticky bottom-0 z-10 border-t border-[#EAD5C8] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6"
