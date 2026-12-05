@@ -3,59 +3,187 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StudyCrewAvatar } from "@/components/PocketTutorWidget";
+import { STUDY_CREW, type StudyCrewId } from "@/lib/studyCrew";
 import {
-  BrainyTutorLogoIcon,
-  FeatureGuardrailShieldIcon,
-  FeaturePlaybackIcon,
-  FeatureTutorBrainIcon,
-  FeatureUploaderGlobeIcon,
-  HeroLearnerOutlineIcon,
-  MonitorBookOutlineIcon,
-  WhiteboardOutlineIcon,
-} from "@/components/LandingIcons";
-import { buildCustomSubjectCard, SUBJECT_DOMAINS } from "@/lib/subjects";
+  buildCustomSubjectCard,
+  SUBJECT_DOMAINS,
+  SUBJECT_PRESETS,
+} from "@/lib/subjects";
 import type { ConceptCardData, SubjectDomain } from "@/lib/types";
 
-const HERO_SUBJECT_PILLS: readonly Exclude<SubjectDomain, "Custom Notes">[] = [
-  "DSA & Coding",
-  "Mathematics",
-  "Physics",
-  "Chemistry",
-  "Biology",
-  "History",
-];
+const SUBJECT_FILTER_PILLS: readonly Exclude<SubjectDomain, "Custom Notes">[] =
+  [
+    "DSA & Coding",
+    "Mathematics",
+    "Physics",
+    "Chemistry",
+    "Biology",
+    "History",
+    "Geography",
+  ];
 
 const CUSTOM_TOPIC_STORAGE_KEY = "ai_tutor_custom_topic";
 
-const DEMO_PREVIEW_STEPS = [
+type DemoSceneKey = "binary_search" | "physics" | "custom_notes";
+
+interface DemoChatLine {
+  speaker: "learner" | StudyCrewId;
+  label: string;
+  badge?: string;
+  text: string;
+}
+
+interface DemoScene {
+  key: DemoSceneKey;
+  tabLabel: string;
+  title: string;
+  subject: SubjectDomain;
+  href: string;
+  isCustomTrigger?: boolean;
+  lines: readonly DemoChatLine[];
+}
+
+const DEMO_SCENES: readonly DemoScene[] = [
   {
-    step: 1,
-    badge: "Turn 1 · Hint 1 of 2",
-    arrayMid: 4,
-    arrayLow: 0,
-    arrayHigh: 8,
-    tutorLine:
-      "You set low = 0 and high = 8. What index is mid = Math.floor((0 + 8) / 2), and how does array[mid] compare to 31?",
+    key: "binary_search",
+    tabLabel: "Binary Search Trace",
+    title: "Binary Search on [3, 8, 12, 17, 23, 31, 38, 42, 56] · Target 31",
+    subject: "DSA & Coding",
+    href: "/playground?subject=DSA%20%26%20Coding",
+    lines: [
+      {
+        speaker: "learner",
+        label: "Learner · Turn 1",
+        text: "I'll start at index 0 and check every number one by one until 31.",
+      },
+      {
+        speaker: "mochi",
+        label: "Mochi",
+        badge: "Hint 1 of 2",
+        text: "Since the array is sorted, avoid linear scans! Set low = 0 and high = 8. What first mid index does Math.floor((low + high) / 2) give?",
+      },
+      {
+        speaker: "learner",
+        label: "Learner · Turn 2",
+        text: "mid = 4 so array[4] = 23. Since 31 > 23, low = 5, mid = 6 (38 > 31 -> high = 5), then mid = 5 finds 31 in 3 checks!",
+      },
+      {
+        speaker: "pixel",
+        label: "Pixel",
+        badge: "Visual Trace Unlocked",
+        text: "Spot on! Playback unlocked: pointers trace mid = 4 → 6 → 5.",
+      },
+      {
+        speaker: "nimbus",
+        label: "Nimbus",
+        badge: "Developing",
+        text: "Summary issued: You mastered boundary halving after 1 hint. Next: trace a missing target like 25!",
+      },
+    ],
   },
   {
-    step: 2,
-    badge: "Turn 2 · Hint 2 of 2",
-    arrayMid: 6,
-    arrayLow: 5,
-    arrayHigh: 8,
-    tutorLine:
-      "Nice! array[4] = 23 < 31, so low = 5. Now compute mid for [5..8] and check whether 31 is left or right.",
+    key: "physics",
+    tabLabel: "Physics Kinematics",
+    title: "Newton's Second Law · 5 kg Box, 30 N Push, 10 N Friction",
+    subject: "Physics",
+    href: "/playground?subject=Physics",
+    lines: [
+      {
+        speaker: "learner",
+        label: "Learner · Turn 1",
+        text: "Acceleration is 30 / 5 = 6 m/s^2, right?",
+      },
+      {
+        speaker: "jelly",
+        label: "Jelly",
+        badge: "Hint 1 of 2",
+        text: "Careful—you skipped an opposing force! Before dividing by mass, find F_net = F_applied - F_friction.",
+      },
+      {
+        speaker: "learner",
+        label: "Learner · Turn 2",
+        text: "Oh! F_net = 30 - 10 = 20 N, so a = 20 / 5 = 4 m/s^2, and after 4 s v = 16 m/s.",
+      },
+      {
+        speaker: "pixel",
+        label: "Pixel",
+        badge: "Equation Steps Ready",
+        text: "3-step equation playback unlocked: F_net = 20 N → a = 4 m/s^2 → v = 16 m/s.",
+      },
+    ],
   },
   {
-    step: 3,
-    badge: "Turn 3 · Demonstrated Understanding",
-    arrayMid: 5,
-    arrayLow: 5,
-    arrayHigh: 5,
-    tutorLine:
-      "Spot on! array[6] = 38 > 31 moves high = 5, and mid = 5 finds 31 after inspecting 3 middle elements.",
+    key: "custom_notes",
+    tabLabel: "Custom Notes",
+    title: "Pasted Notes · Java Servlets (ServletConfig vs ServletContext)",
+    subject: "Custom Notes",
+    href: "/playground?custom=1",
+    isCustomTrigger: true,
+    lines: [
+      {
+        speaker: "learner",
+        label: "Learner · Turn 1",
+        text: "Tell me a joke first! Also what does ServletConfig do?",
+      },
+      {
+        speaker: "nimbus",
+        label: "Nimbus",
+        badge: "Study Focus Redirect",
+        text: "Please stay focused on your study work! Let's get back to the question. (Turn 1 used, 0 hints spent.)",
+      },
+      {
+        speaker: "learner",
+        label: "Learner · Turn 2",
+        text: "Got it—ServletConfig is per-servlet (<init-param>), while ServletContext is shared app-wide (<context-param>), so another servlet gets null for AuthServlet's param.",
+      },
+      {
+        speaker: "mochi",
+        label: "Mochi",
+        badge: "Demonstrated Understanding",
+        text: "Zero hints needed! You nailed scope isolation and deployment tags cleanly.",
+      },
+    ],
+  },
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: "01",
+    title: "Paste Notes or Pick a Subject",
+    description:
+      "Start with Binary Search, pick from 8 STEM & Humanities presets, or paste your own lecture notes to generate a custom study card.",
+    accent: "bg-[#FFF1EC] text-[#C84B2C] border-[#FFD5C8]",
+    crewId: "pixel" as StudyCrewId,
+  },
+  {
+    step: "02",
+    title: "Solve in 3 Socratic Turns (Max 2 Hints)",
+    description:
+      "Mochi and Jelly diagnose your reasoning against atomic checkpoints—nudging with Hint 1 & Hint 2 without ever spoiling the answer.",
+    accent: "bg-violet-50 text-violet-700 border-violet-200",
+    crewId: "jelly" as StudyCrewId,
+  },
+  {
+    step: "03",
+    title: "Unlock Visual Playback & Summary",
+    description:
+      "Complete your run (or click Show Solution) to unlock AlgoVision step-by-step playback and receive an evidence-based Understanding Summary.",
+    accent: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    crewId: "nimbus" as StudyCrewId,
   },
 ] as const;
+
+const SUBJECT_BADGE_COLORS: Record<string, string> = {
+  "DSA & Coding": "bg-[#FFF1EC] text-[#C84B2C]",
+  Mathematics: "bg-violet-100 text-violet-800",
+  Physics: "bg-blue-100 text-blue-800",
+  Chemistry: "bg-teal-100 text-teal-800",
+  Biology: "bg-emerald-100 text-emerald-800",
+  History: "bg-amber-100 text-amber-900",
+  Geography: "bg-sky-100 text-sky-800",
+  "Custom Notes": "bg-slate-100 text-slate-800",
+};
 
 interface GenerateTopicApiResponse {
   success: boolean;
@@ -63,12 +191,13 @@ interface GenerateTopicApiResponse {
   error?: { code?: string; message?: string };
 }
 
-export default function LandingPage() {
+export default function TinycrewHomePage() {
   const router = useRouter();
-  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
-  const [previewStepIndex, setPreviewStepIndex] = useState(0);
+  const [activeSceneKey, setActiveSceneKey] =
+    useState<DemoSceneKey>("binary_search");
+  const [visibleLinesCount, setVisibleLinesCount] = useState(5);
 
-  // Custom Study Sandbox Modal state
+  // Custom Topic Generator Modal state
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [customSubject, setCustomSubject] =
     useState<SubjectDomain>("Custom Notes");
@@ -78,15 +207,24 @@ export default function LandingPage() {
   const [isGeneratingTopic, setIsGeneratingTopic] = useState(false);
   const [customModalError, setCustomModalError] = useState<string | null>(null);
 
+  const activeScene =
+    DEMO_SCENES.find((s) => s.key === activeSceneKey) ?? DEMO_SCENES[0];
+
+  // Subtle step-by-step chat reveal when switching demo scene tabs
   useEffect(() => {
-    if (!isPreviewPlaying) {
-      return;
-    }
+    setVisibleLinesCount(1);
     const timer = setInterval(() => {
-      setPreviewStepIndex((prev) => (prev + 1) % DEMO_PREVIEW_STEPS.length);
-    }, 2200);
+      setVisibleLinesCount((prev) => {
+        if (prev >= activeScene.lines.length) {
+          clearInterval(timer);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 450);
+
     return () => clearInterval(timer);
-  }, [isPreviewPlaying]);
+  }, [activeSceneKey, activeScene.lines.length]);
 
   function launchPlaygroundWithCard(card: ConceptCardData) {
     try {
@@ -95,13 +233,13 @@ export default function LandingPage() {
         JSON.stringify(card)
       );
     } catch {
-      // Fallback safely if storage is unavailable
+      // Ignore storage failures
     }
     setIsCustomModalOpen(false);
     router.push("/playground?custom=1");
   }
 
-  async function handleGenerateCustomSandbox() {
+  async function handleGenerateCustomTopic() {
     if (!customInput.trim()) {
       setCustomModalError(
         "Please paste study notes, a problem, equation, code snippet, or historical event."
@@ -143,14 +281,14 @@ export default function LandingPage() {
     }
   }
 
-  function handleApplyManualSandbox() {
+  function handleApplyManualCustomTopic() {
     if (!customInput.trim()) {
       setCustomModalError("Please paste your study notes.");
       return;
     }
     if (!manualQuestion.trim()) {
       setCustomModalError(
-        "Please enter a practice question for manual mode, or click 'Generate Free Study Sandbox'."
+        "Please enter a practice question for manual mode, or click 'Generate & Launch Study Session'."
       );
       return;
     }
@@ -164,698 +302,442 @@ export default function LandingPage() {
     launchPlaygroundWithCard(card);
   }
 
-  const activePreview = DEMO_PREVIEW_STEPS[previewStepIndex];
-
   return (
-    <div className="min-h-screen bg-[#FDF2EC] text-[#2C1B14]">
-      {/* 1. Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#EAD5C8]/70 bg-[#FDF2EC]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
+      {/* 1. Clean Floating Top Navbar */}
+      <div className="sticky top-3 z-30 px-4 pt-3 sm:px-6 lg:px-8">
+        <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full border border-[#E5E7EB] bg-white/95 px-4 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] backdrop-blur-md sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <BrainyTutorLogoIcon />
-            <div className="leading-none">
-              <span className="block text-sm font-black tracking-wider text-[#2C1B14] uppercase">
-                BRAINY
-              </span>
-              <span className="block text-xs font-extrabold tracking-widest text-[#D96B43] uppercase">
-                TUTOR
-              </span>
-            </div>
+            <StudyCrewAvatar memberId="mochi" size="sm" />
+            <span className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+              StudyCrew <span className="text-[#2563EB]">AI</span>
+            </span>
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-xs font-semibold text-[#5B4236] md:flex"
+            className="hidden items-center gap-6 text-xs font-semibold text-slate-600 md:flex"
           >
-            <a href="#value-prop" className="transition hover:text-[#D96B43]">
-              About
+            <a
+              href="#how-it-works"
+              className="transition hover:text-slate-950"
+            >
+              How It Works
             </a>
-            <a href="#features" className="transition hover:text-[#D96B43]">
-              Features
+            <a href="#subjects" className="transition hover:text-slate-950">
+              Subjects
             </a>
-            <a href="#uploader" className="transition hover:text-[#D96B43]">
-              Upload Notes
+            <a href="#live-demo" className="transition hover:text-slate-950">
+              Live Demo
             </a>
-            <a href="#action-peek" className="transition hover:text-[#D96B43]">
-              Demo
-            </a>
-            <a href="#reviews" className="transition hover:text-[#D96B43]">
-              Reviews
-            </a>
-            <Link href="/playground" className="transition hover:text-[#D96B43]">
-              Playground
+            <Link
+              href="/playground"
+              className="transition hover:text-slate-950"
+            >
+              Workspace
             </Link>
           </nav>
 
           <Link
             href="/playground"
-            className="inline-flex items-center rounded-lg bg-[#D96B43] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#C85B32]"
+            className="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800"
           >
-            Try Now
+            Launch Study Sandbox
           </Link>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 lg:px-8 lg:pt-14">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-6">
-            <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-[#2C1B14] sm:text-4xl lg:text-[42px]">
-              Transform Any Study Material Into An Interactive{" "}
-              <span className="text-[#D96B43]">3D Journey</span>
-            </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-[#6E5347] sm:text-base">
-              Master algorithms, equations, reactions, and essays through a
-              strict 3-turn Socratic dialogue paired with AlgoVision step-by-step
-              playback.
-            </p>
-
-            {/* Subject Pill Filters */}
-            <div className="flex flex-wrap gap-2">
-              {HERO_SUBJECT_PILLS.map((subject) => (
-                <Link
-                  key={subject}
-                  href={`/playground?subject=${encodeURIComponent(subject)}`}
-                  className="rounded-md border border-[#E2C6B5] bg-[#FFF5F0] px-3 py-1.5 text-[11px] font-bold text-[#5B4236] shadow-2xs transition hover:border-[#D96B43] hover:bg-[#F9E6DC] hover:text-[#2C1B14]"
-                >
-                  {subject}
-                </Link>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/playground"
-                className="inline-flex items-center rounded-lg bg-[#D96B43] px-6 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#C85B32]"
-              >
-                Try Live Demo
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setCustomModalError(null);
-                  setIsCustomModalOpen(true);
-                }}
-                className="cursor-pointer rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-5 py-3 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC]"
-              >
-                Paste Study Notes
-              </button>
-            </div>
-          </div>
-
-          {/* Right Hero Mascot + Hand-Drawn Outline Student Graphic */}
-          <div className="relative flex items-center justify-center lg:col-span-6">
-            <div className="relative flex w-full max-w-lg items-end justify-center gap-4">
-              <div className="relative overflow-hidden rounded-3xl border-2 border-[#EAD5C8] bg-[#FDF2EC] p-2 shadow-sm">
-                <img
-                  src="/images/mascot-hero.jpg"
-                  alt="Brainy Tutor 3D mascot with glasses and brown blazer in front of a bookshelf"
-                  className="h-64 w-64 rounded-2xl object-cover sm:h-72 sm:w-72"
-                />
-              </div>
-              <div className="hidden rounded-2xl border border-[#EAD5C8] bg-[#FFF5F0] p-4 shadow-2xs sm:block">
-                <HeroLearnerOutlineIcon />
-                <p className="mt-1 text-center text-[11px] font-bold text-[#5B4236]">
-                  3-Turn Socratic Loop
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Peach-Cream Ticker Strip */}
-      <div className="border-y border-[#EAD5C8] bg-[#F9E6DC] py-3">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4 text-[11px] font-bold tracking-widest text-[#6E5347] uppercase">
-          <span>DSA &amp; Coding</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>Mathematics</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>Physics</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>Chemistry</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>Biology</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>History</span>
-          <span className="text-[#D96B43]">•</span>
-          <span>Custom Notes</span>
-        </div>
+        </header>
       </div>
 
-      {/* 2. Interactive Value Prop (Clipboard Mascot Left, Text Right) */}
-      <section
-        id="value-prop"
-        className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8"
-      >
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="flex justify-center lg:col-span-5">
-            <img
-              src="/images/mascot-clipboard.jpg"
-              alt="Brainy Tutor mascot holding a clipboard"
-              className="h-72 w-72 rounded-3xl border-2 border-[#EAD5C8] object-cover shadow-sm"
-            />
-          </div>
+      {/* 2. Hero Section + Live Interactive Crew Chat Demo */}
+      <section className="mx-auto max-w-6xl px-4 pt-12 pb-12 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-3xl text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1 text-xs font-bold text-slate-700 shadow-2xs">
+            <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+            Teach, Don&apos;t Tell · Socratic 3-Turn Study Platform
+          </span>
 
-          <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex rounded-full bg-[#F9E6DC] px-3 py-1 text-[11px] font-bold text-[#C85B32]">
-              Built for Active Recall
+          <h1 className="mt-5 text-4xl leading-[1.12] font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+            Master Any Subject With Your{" "}
+            <span className="bg-gradient-to-r from-[#FF7A59] via-[#8B5CF6] to-[#2563EB] bg-clip-text text-transparent">
+              3D AI Study Crew
             </span>
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-              Strictly Study-Focused,{" "}
-              <span className="text-[#D96B43]">100% Socratic Tutor</span>
-            </h2>
-            <p className="text-sm leading-relaxed text-[#6E5347]">
-              Unlike open-ended chatbots that spoil answers or drift off-topic,
-              Brainy Tutor grounds every turn in your Concept Card and diagnoses
-              your exact missing checkpoint.
-            </p>
-            <ul className="space-y-2.5 pt-1 text-sm text-[#2C1B14]">
-              {[
-                "Strict 3-turn reasoning cap with deterministic hint budgets",
-                "Zero direct spoilers in Hint 1 or Hint 2",
-                "Firm Study-Only Focus redirect for off-topic or injection attempts",
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D96B43] text-xs font-bold text-white">
-                    ✓
-                  </span>
-                  <span className="font-medium">{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+          </h1>
 
-      {/* 3. One Workspace Features Grid (Warm Cream Banner + Pointing Mascot + 4 Feature Cards) */}
-      <section
-        id="features"
-        className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"
-      >
-        <div className="relative overflow-hidden rounded-3xl border border-[#EAD5C8] bg-[#F9E6DC] p-8 sm:p-10">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-7">
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-                One Unified Workspace for Visual Playback &amp; Guided Thinking
-              </h2>
-              <p className="text-sm leading-relaxed text-[#5B4236]">
-                Inspect problem states on the left while reasoning step-by-step
-                with our Khanmigo-inspired Socratic coach on the right.
-              </p>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+            Guided 3-turn Socratic reasoning with progressive hints, Study-Only
+            focus guardrails, and unlocked AlgoVision visual step playback—zero
+            login required.
+          </p>
+
+          {/* Subject Filter Pills */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {SUBJECT_FILTER_PILLS.map((subject) => (
               <Link
-                href="/playground"
-                className="inline-flex items-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#D96B43] hover:text-white"
+                key={subject}
+                href={`/playground?subject=${encodeURIComponent(subject)}`}
+                className="rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"
               >
-                Open Interactive Sandbox
+                {subject}
               </Link>
-            </div>
-
-            <div className="flex justify-center lg:col-span-5">
-              <img
-                src="/images/mascot-pointing.jpg"
-                alt="Brainy Tutor mascot pointing upward in an aha teaching gesture"
-                className="h-64 w-64 rounded-2xl border-2 border-[#EAD5C8] object-cover shadow-sm"
-              />
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* 4 Warm-Bordered Feature Cards */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#E5C9B9] bg-[#FFF5F0] p-5 text-center shadow-2xs transition hover:-translate-y-0.5 hover:border-[#D96B43]">
-            <div className="mx-auto flex justify-center">
-              <FeaturePlaybackIcon />
+        {/* Centerpiece Interactive Crew Chat Showcase Card */}
+        <div
+          id="live-demo"
+          className="tinycrew-card mx-auto mt-10 max-w-4xl overflow-hidden p-5 sm:p-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div
+              role="tablist"
+              aria-label="Interactive crew demo scenes"
+              className="flex flex-wrap gap-1.5 rounded-2xl bg-[#F8F9FB] p-1.5"
+            >
+              {DEMO_SCENES.map((scene) => {
+                const isActive = scene.key === activeScene.key;
+                return (
+                  <button
+                    key={scene.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveSceneKey(scene.key)}
+                    className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                      isActive
+                        ? "bg-white text-slate-900 shadow-2xs"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    {scene.tabLabel}
+                  </button>
+                );
+              })}
             </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#2C1B14]">
-              Interactive Visual Playback
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#6E5347]">
-              AlgoVision array pointers, equation transitions, reaction cards,
-              and timeline playback unlocked post-attempt.
-            </p>
-          </div>
 
-          <div className="rounded-2xl border border-[#E5C9B9] bg-[#FFF5F0] p-5 text-center shadow-2xs transition hover:-translate-y-0.5 hover:border-[#D96B43]">
-            <div className="mx-auto flex justify-center">
-              <FeatureTutorBrainIcon />
-            </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#2C1B14]">
-              Khanmigo Socratic Tutor
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#6E5347]">
-              Switch between Tutor Me, Quiz Me, Explain Back, and Code &amp;
-              Logic Coach with live checkpoint self-checks.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#E5C9B9] bg-[#FFF5F0] p-5 text-center shadow-2xs transition hover:-translate-y-0.5 hover:border-[#D96B43]">
-            <div className="mx-auto flex justify-center">
-              <FeatureGuardrailShieldIcon />
-            </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#2C1B14]">
-              Secure &amp; Guardrailed
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#6E5347]">
-              Server-enforced turn caps, XML input isolation, Study-Only focus
-              redirects, and zero leaked API secrets.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#E5C9B9] bg-[#FFF5F0] p-5 text-center shadow-2xs transition hover:-translate-y-0.5 hover:border-[#D96B43]">
-            <div className="mx-auto flex justify-center">
-              <FeatureUploaderGlobeIcon />
-            </div>
-            <h3 className="mt-3 text-sm font-extrabold text-[#2C1B14]">
-              Custom Study Uploader
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#6E5347]">
-              Paste lecture notes, equations, or code snippets to generate
-              checkpoints and visual steps automatically.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Upload & Custom Feature Showcase (Pen Mascot Left, Text Right) */}
-      <section
-        id="uploader"
-        className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8"
-      >
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="flex justify-center lg:col-span-5">
-            <img
-              src="/images/mascot-pen.jpg"
-              alt="Brainy Tutor mascot holding a pen"
-              className="h-72 w-72 rounded-3xl border-2 border-[#EAD5C8] object-cover shadow-sm"
-            />
-          </div>
-
-          <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex rounded-full bg-[#F9E6DC] px-3 py-1 text-[11px] font-bold text-[#C85B32]">
-              Any Subject · Zero Friction
-            </span>
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-              Import Any Study Material
-            </h2>
-            <p className="text-sm leading-relaxed text-[#6E5347]">
-              Studying Java Servlets, quadratic equations, chemical
-              stoichiometry, cellular respiration, or the Industrial Revolution?
-              Paste your notes and let Gemini build a closed-world Concept Card
-              with checkpoints and AlgoVision visual steps.
-            </p>
-            <div className="pt-1">
+            {activeScene.isCustomTrigger ? (
               <button
                 type="button"
                 onClick={() => {
                   setCustomModalError(null);
                   setIsCustomModalOpen(true);
                 }}
-                className="cursor-pointer rounded-lg bg-[#D96B43] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#C85B32]"
+                className="inline-flex cursor-pointer items-center rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700"
               >
-                Import &amp; Generate Study Card
+                Try This Topic Live →
               </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Interface Peek Video Section */}
-      <section
-        id="action-peek"
-        className="border-y border-[#EAD5C8] bg-[#F9E6DC] py-14"
-      >
-        <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-8">
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-                See AlgoVision &amp; Khanmigo In Action
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-[#5B4236]">
-                Preview how the pointer visualizer locks until you complete your
-                3-turn explanation, then unlocks interactive iteration playback
-                alongside your Understanding Summary.
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsPreviewPlaying((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#D96B43] hover:text-white"
+            ) : (
+              <Link
+                href={activeScene.href}
+                className="inline-flex items-center rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700"
               >
-                <span>{isPreviewPlaying ? "❚❚ Pause Preview" : "▶ Play Interactive Preview"}</span>
-              </button>
-            </div>
-            <div className="flex justify-center lg:col-span-4">
-              <MonitorBookOutlineIcon />
-            </div>
+                Try This Topic Live →
+              </Link>
+            )}
           </div>
 
-          {/* Inline Video/Demo Panel with Terracotta Play Overlay */}
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-            <div className="relative overflow-hidden rounded-2xl border-2 border-[#2C1B14]/15 bg-[#1E1410] p-5 text-white shadow-lg lg:col-span-7">
-              <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5 text-xs">
-                <span className="font-bold tracking-wider text-[#F4A27E] uppercase">
-                  Binary Search · Target 31
-                </span>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px]">
-                  {activePreview.badge}
-                </span>
-              </div>
+          {/* Active Scene Title */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-4 py-2.5">
+            <span className="text-xs font-bold text-slate-800">
+              {activeScene.title}
+            </span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+              {activeScene.subject}
+            </span>
+          </div>
 
-              {/* Array Visual Preview */}
-              <div className="grid grid-cols-9 gap-1.5 py-2">
-                {[3, 8, 12, 17, 23, 31, 38, 42, 56].map((val, idx) => {
-                  const isMid = idx === activePreview.arrayMid;
-                  const isEliminated =
-                    idx < activePreview.arrayLow ||
-                    idx > activePreview.arrayHigh;
+          {/* Multi-Character Animated Chat Feed */}
+          <div className="mt-4 space-y-3">
+            {activeScene.lines
+              .slice(0, visibleLinesCount)
+              .map((line, index) => {
+                if (line.speaker === "learner") {
                   return (
                     <div
-                      key={idx}
-                      className={`flex flex-col items-center transition-all duration-300 ${
-                        isEliminated ? "opacity-30" : "opacity-100"
-                      }`}
+                      key={`${activeScene.key}-${index}`}
+                      className="animate-message-in flex justify-end"
                     >
-                      <span className="font-mono text-[10px] text-white/60">
-                        {idx}
-                      </span>
-                      <div
-                        className={`mt-1 flex h-9 w-full items-center justify-center rounded-md font-mono text-xs font-bold ${
-                          isMid
-                            ? "bg-[#D96B43] text-white ring-2 ring-[#FDBA74]"
-                            : "bg-white/10 text-white"
-                        }`}
-                      >
-                        {val}
+                      <div className="max-w-lg rounded-2xl rounded-br-md bg-slate-900 px-4 py-3 text-xs leading-relaxed text-white sm:text-sm">
+                        <span className="mb-1 block text-[10px] font-bold tracking-wide text-slate-400 uppercase">
+                          {line.label}
+                        </span>
+                        {line.text}
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                }
 
-              <div className="mt-3 rounded-xl bg-white/10 p-3 text-xs leading-relaxed text-[#FDF2EC]">
-                {activePreview.tutorLine}
-              </div>
-
-              {/* Terracotta Play Button Overlay when paused */}
-              {!isPreviewPlaying && (
-                <button
-                  type="button"
-                  aria-label="Play AlgoVision interactive preview"
-                  onClick={() => setIsPreviewPlaying(true)}
-                  className="absolute inset-0 flex cursor-pointer items-center justify-center bg-[#2C1B14]/35 transition hover:bg-[#2C1B14]/25"
-                >
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#D96B43] text-xl text-white shadow-xl ring-4 ring-white/80 transition-transform hover:scale-105">
-                    ▶
-                  </span>
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-3 lg:col-span-5">
-              <button
-                type="button"
-                onClick={() => setIsPreviewPlaying((prev) => !prev)}
-                className="flex cursor-pointer items-center gap-2.5 text-sm font-extrabold text-[#2C1B14] transition hover:text-[#D96B43]"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#2C1B14] bg-[#FFF5F0] text-xs">
-                  {isPreviewPlaying ? "❚❚" : "▶"}
-                </span>
-                <span>{isPreviewPlaying ? "Pause Video Preview" : "Play Video"}</span>
-              </button>
-              <p className="text-xs leading-relaxed text-[#5B4236]">
-                Step through all 3 Binary Search turns (
-                <code className="font-mono font-bold">mid = 4 → 6 → 5</code>) or
-                open the live playground to test your own reasoning against
-                Gemini.
-              </p>
-              <div className="flex gap-1.5 pt-1">
-                {DEMO_PREVIEW_STEPS.map((s, idx) => (
-                  <button
-                    key={s.step}
-                    type="button"
-                    onClick={() => {
-                      setIsPreviewPlaying(false);
-                      setPreviewStepIndex(idx);
-                    }}
-                    className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
-                      previewStepIndex === idx
-                        ? "bg-[#D96B43] text-white"
-                        : "border border-[#D9B8A6] bg-[#FFF5F0] text-[#5B4236]"
-                    }`}
+                const crew = STUDY_CREW.find((m) => m.id === line.speaker);
+                return (
+                  <div
+                    key={`${activeScene.key}-${index}`}
+                    className="animate-message-in flex items-start gap-3"
                   >
-                    Turn {s.step}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    <div className="mt-0.5">
+                      <StudyCrewAvatar memberId={line.speaker} size="md" />
+                    </div>
+                    <div
+                      className={`max-w-xl rounded-2xl rounded-tl-md border px-4 py-3 text-xs leading-relaxed sm:text-sm ${
+                        crew
+                          ? `${crew.softBgClass} ${crew.borderClass}`
+                          : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-extrabold text-slate-900">
+                          {line.label}
+                        </span>
+                        {line.badge && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              crew?.badgeClass ?? "bg-slate-200 text-slate-800"
+                            }`}
+                          >
+                            {line.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-800">{line.text}</p>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </div>
       </section>
 
-      {/* 6. Socratic Pedagogy Section (Sitting/Reading Mascot Left, Text Right) */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="flex justify-center lg:col-span-5">
-            <img
-              src="/images/mascot-reading.jpg"
-              alt="Brainy Tutor mascot sitting on a wooden chair reading a book"
-              className="h-72 w-72 rounded-3xl border-2 border-[#EAD5C8] object-cover shadow-sm"
-            />
-          </div>
-
-          <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex rounded-full bg-[#F9E6DC] px-3 py-1 text-[11px] font-bold text-[#C85B32]">
-              Teach, Don&apos;t Tell
-            </span>
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-              Never Be Given The Answer. Always Understand The Solution
-            </h2>
-            <p className="text-sm leading-relaxed text-[#6E5347]">
-              Every run enforces a 3-turn limit, a maximum of 2 progressive
-              hints (or 1 when a Turn-1 neutral clarification is used), an
-              explicit &ldquo;Show Solution&rdquo; safety valve, and an
-              evidence-based Understanding Summary:
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
-                Demonstrated Understanding
-              </span>
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-                Developing
-              </span>
-              <span className="rounded-full border border-[#D9B8A6] bg-[#F9E6DC] px-3 py-1 text-xs font-bold text-[#5B4236]">
-                Getting Started
-              </span>
-            </div>
-          </div>
+      {/* 3. Meet Your Study Crew Bento Grid */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-8 text-center">
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Meet Your 5-Member AI Study Crew
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Every companion owns a distinct pedagogical role—from Socratic
+            questioning to AlgoVision visual traces and study-only guardrails.
+          </p>
         </div>
-      </section>
 
-      {/* 7. Testimonials Showcase */}
-      <section
-        id="reviews"
-        className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8"
-      >
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          <div className="rounded-2xl border border-[#EAD5C8] bg-[#F9E6DC] p-6">
-            <span className="block font-serif text-3xl leading-none font-bold text-[#D96B43]">
-              &ldquo;
-            </span>
-            <p className="mt-2 text-xs leading-relaxed text-[#5B4236]">
-              Pasting my{" "}
-              <strong className="text-[#2C1B14]">Java Servlets</strong> notes
-              for <code className="font-mono">ServletConfig</code> vs{" "}
-              <code className="font-mono">ServletContext</code> turned a wall of
-              text into a 3-turn quiz that caught the exact scope detail I
-              kept mixing up.
-            </p>
-            <p className="mt-4 text-xs font-extrabold text-[#2C1B14]">
-              Aarav M.
-            </p>
-            <p className="text-[11px] text-[#6E5347]">CS Undergraduate</p>
-          </div>
-
-          <div className="rounded-2xl border border-[#D9B8A6] bg-[#F7DFD2] p-6 shadow-sm">
-            <span className="block font-serif text-3xl leading-none font-bold text-[#C85B32]">
-              &ldquo;
-            </span>
-            <p className="mt-2 text-xs leading-relaxed text-[#2C1B14]">
-              For <strong className="text-[#2C1B14]">High School Physics</strong>
-              , Brainy Tutor wouldn&apos;t hand me the acceleration formula—it
-              nudged me to subtract friction first, and the step cards made{" "}
-              <code className="font-mono">F_net = ma</code> click immediately.
-            </p>
-            <p className="mt-4 text-xs font-extrabold text-[#2C1B14]">
-              Maya R.
-            </p>
-            <p className="text-[11px] text-[#5B4236]">AP Physics Student</p>
-          </div>
-
-          <div className="rounded-2xl border border-[#EAD5C8] bg-[#F9E6DC] p-6">
-            <span className="block font-serif text-3xl leading-none font-bold text-[#D96B43]">
-              &ldquo;
-            </span>
-            <p className="mt-2 text-xs leading-relaxed text-[#5B4236]">
-              The Spoiler-Guard on{" "}
-              <strong className="text-[#2C1B14]">Binary Search Tracing</strong>{" "}
-              forced me to calculate <code className="font-mono">mid</code>{" "}
-              myself first, then unlocked the{" "}
-              <code className="font-mono">low / mid / high</code> pointer
-              playback to verify every step.
-            </p>
-            <p className="mt-4 text-xs font-extrabold text-[#2C1B14]">
-              Devon K.
-            </p>
-            <p className="text-[11px] text-[#6E5347]">Interview Prep</p>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Bottom Interactive Call to Action */}
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-[#EAD5C8] bg-[#F9E6DC] p-8 sm:p-10">
-          <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-12">
-            <div className="flex justify-center md:col-span-4">
-              <div className="rounded-2xl border border-[#EAD5C8] bg-[#FFF5F0] p-4 shadow-2xs">
-                <WhiteboardOutlineIcon />
-              </div>
-            </div>
-            <div className="space-y-4 md:col-span-8">
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#2C1B14] sm:text-3xl">
-                Ready to start your next interactive study session?
-              </h2>
-              <p className="text-sm leading-relaxed text-[#5B4236]">
-                Paste your own lecture notes or pick a preset topic to generate
-                a closed-world Concept Card, 3-turn Socratic coach, and
-                AlgoVision step playback.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomModalError(null);
-                    setIsCustomModalOpen(true);
-                  }}
-                  className="cursor-pointer rounded-lg bg-[#D96B43] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#C85B32]"
-                >
-                  Generate Free Study Sandbox
-                </button>
-                <Link
-                  href="/playground"
-                  className="inline-flex items-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-5 py-2.5 text-xs font-bold text-[#C85B32] transition hover:bg-white"
-                >
-                  Open Binary Search Demo
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 9. Footer Panel */}
-      <footer className="border-t border-[#EAD5C8] bg-[#FDF2EC] pt-10 pb-8 text-[#5B4236]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center gap-4 border-b border-[#EAD5C8] pb-8 text-center">
-            <div className="flex items-center gap-2">
-              <BrainyTutorLogoIcon />
-              <span className="text-sm font-black tracking-wider text-[#2C1B14] uppercase">
-                BRAINY <span className="text-[#D96B43]">TUTOR</span>
-              </span>
-            </div>
-            <nav
-              aria-label="Footer navigation"
-              className="flex flex-wrap justify-center gap-5 text-xs font-semibold"
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {STUDY_CREW.map((member) => (
+            <div
+              key={member.id}
+              className="group flex flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_40px_rgba(0,0,0,0.07)]"
             >
-              <a href="#value-prop" className="hover:text-[#D96B43]">
-                About
-              </a>
-              <a href="#features" className="hover:text-[#D96B43]">
-                Features
-              </a>
-              <a href="#uploader" className="hover:text-[#D96B43]">
-                Upload Notes
-              </a>
-              <Link href="/playground" className="hover:text-[#D96B43]">
-                Playground
-              </Link>
-              <a href="#reviews" className="hover:text-[#D96B43]">
-                Reviews
-              </a>
-            </nav>
-          </div>
+              <div>
+                <div
+                  className={`inline-flex rounded-2xl border p-3 transition-transform duration-300 group-hover:scale-105 ${member.softBgClass} ${member.borderClass}`}
+                >
+                  <StudyCrewAvatar memberId={member.id} size="lg" />
+                </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-6 text-xs sm:grid-cols-3">
-            <div>
-              <p className="font-extrabold tracking-wider text-[#2C1B14] uppercase">
-                Study Campus
-              </p>
-              <p className="mt-1 text-[#6E5347]">
-                AlgoVision + Khanmigo Socratic Lab · Open Web Sandbox
-              </p>
-            </div>
-            <div>
-              <p className="font-extrabold tracking-wider text-[#2C1B14] uppercase">
-                Fast Contact
-              </p>
-              <p className="mt-1 text-[#6E5347]">
-                hello@brainytutor.local · Zero-Login Free Access
-              </p>
-            </div>
-            <div className="sm:text-right">
-              <p className="font-extrabold tracking-wider text-[#2C1B14] uppercase">
-                Connect
-              </p>
-              <div className="mt-2 flex gap-2 sm:justify-end">
-                {["GH", "YT", "IG", "X"].map((label) => (
+                <div className="mt-4">
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    {member.name}
+                  </h3>
                   <span
-                    key={label}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#D96B43] text-[10px] font-bold text-white"
+                    className={`mt-1 inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${member.badgeClass}`}
                   >
-                    {label}
+                    {member.role}
                   </span>
-                ))}
+                </div>
+
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+                  {member.tagline}
+                </p>
+              </div>
+
+              <Link
+                href={`/playground?subject=${encodeURIComponent(member.recommendedSubject)}`}
+                className="mt-4 inline-flex items-center text-xs font-bold text-slate-800 transition group-hover:text-blue-600"
+              >
+                Try {member.recommendedSubject} →
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. How It Works (3-Step Bento Strip) */}
+      <section
+        id="how-it-works"
+        className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8"
+      >
+        <div className="mb-8 text-center">
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            How StudyCrew Works
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Application-enforced limits keep every 3-turn session focused,
+            spoiler-free, and measurable.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {HOW_IT_WORKS_STEPS.map((item) => (
+            <div
+              key={item.step}
+              className="tinycrew-card flex flex-col justify-between p-6"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex rounded-full border px-3 py-1 font-mono text-xs font-extrabold ${item.accent}`}
+                  >
+                    Step {item.step}
+                  </span>
+                  <StudyCrewAvatar memberId={item.crewId} size="md" />
+                </div>
+                <h3 className="mt-4 text-base font-extrabold text-slate-900">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  {item.description}
+                </p>
               </div>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Subject & Custom Notes Launcher Section */}
+      <section
+        id="subjects"
+        className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8"
+      >
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              Jump Straight Into a Study Session
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Launch any curated subject preset or generate an interactive card
+              from your own notes.
+            </p>
+          </div>
+          <Link
+            href="/playground"
+            className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
+          >
+            Open Full Workspace →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Custom Notes / Problem Uploader Card */}
+          <button
+            type="button"
+            onClick={() => {
+              setCustomModalError(null);
+              setIsCustomModalOpen(true);
+            }}
+            className="group flex cursor-pointer flex-col justify-between rounded-3xl border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50/80 to-white p-6 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <div>
+              <span className="inline-flex items-center rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white">
+                + Paste Your Own Notes / Problem
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-slate-900">
+                Custom AI Study Card Generator
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Paste any equation, code snippet, chemical reaction, or lecture
+                notes to generate checkpoints and AlgoVision steps.
+              </p>
+            </div>
+            <span className="mt-4 text-xs font-bold text-blue-700 group-hover:underline">
+              Create Custom Session →
+            </span>
+          </button>
+
+          {/* Preset Topic Cards */}
+          {SUBJECT_PRESETS.map((preset) => {
+            const subjectLabel = preset.subject ?? "Custom Notes";
+            const badgeStyle =
+              SUBJECT_BADGE_COLORS[subjectLabel] ??
+              "bg-slate-100 text-slate-800";
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => launchPlaygroundWithCard(preset)}
+                className="group flex cursor-pointer flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-6 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <div>
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeStyle}`}
+                  >
+                    {subjectLabel}
+                  </span>
+                  <h3 className="mt-3 text-base font-extrabold text-slate-900">
+                    {preset.title}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                    {preset.subtitle}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between text-xs font-bold text-slate-800 group-hover:text-blue-600">
+                  <span>{preset.checkpoints.length} checkpoints</span>
+                  <span>Start 3-Turn Run →</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. Minimalist Rounded Footer */}
+      <footer className="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6 lg:px-8">
+        <div className="tinycrew-card flex flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs text-slate-600">
+          <div className="flex items-center gap-2.5">
+            <StudyCrewAvatar memberId="sprout" size="sm" />
+            <span className="font-extrabold text-slate-900">StudyCrew AI</span>
+            <span className="text-slate-400">·</span>
+            <span>Teach, Don&apos;t Tell · Socratic &amp; AlgoVision Tutor</span>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAD5C8] pt-4 text-[11px] text-[#6E5347]">
-            <p>© 2026 Brainy Tutor · Teach, Don&apos;t Tell</p>
-            <div className="flex gap-4">
-              <Link href="/playground" className="hover:text-[#D96B43]">
-                Launch Playground
-              </Link>
-              <span>Closed-World Socratic AI</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
+            <a href="#live-demo" className="hover:text-slate-900">
+              Live Demo
+            </a>
+            <a href="#subjects" className="hover:text-slate-900">
+              Subjects
+            </a>
+            <Link href="/playground" className="text-blue-600 hover:underline">
+              Launch Study Sandbox
+            </Link>
           </div>
         </div>
       </footer>
 
-      {/* Custom Study Sandbox Modal (reachable from Generate Free Study Sandbox / Paste Study Notes) */}
+      {/* Custom Topic Generator Modal */}
       {isCustomModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="landing-custom-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2C1B14]/50 p-4 backdrop-blur-xs"
+          aria-labelledby="tinycrew-custom-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#EAD5C8] bg-[#FFF5F0] p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4 border-b border-[#EAD5C8] pb-4">
-              <div>
-                <h2
-                  id="landing-custom-modal-title"
-                  className="text-lg font-extrabold text-[#2C1B14]"
-                >
-                  Generate Free Study Sandbox
-                </h2>
-                <p className="mt-1 text-xs text-[#6E5347]">
-                  Paste any notes, equation, code snippet, reaction, or topic
-                  to launch an interactive 3-turn Socratic workspace.
-                </p>
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <StudyCrewAvatar memberId="pixel" size="md" />
+                <div>
+                  <h2
+                    id="tinycrew-custom-modal-title"
+                    className="text-lg font-extrabold text-slate-900"
+                  >
+                    Generate Custom Study Card
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Paste notes or a problem from any subject to launch a
+                    closed-world 3-turn session.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCustomModalOpen(false)}
-                className="cursor-pointer rounded-lg px-2 py-1 text-sm font-semibold text-[#6E5347] hover:bg-[#F9E6DC]"
+                className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
                 Close
               </button>
@@ -865,18 +747,18 @@ export default function LandingPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
-                    htmlFor="landing-subject-select"
-                    className="block text-xs font-bold text-[#2C1B14]"
+                    htmlFor="tinycrew-subject-select"
+                    className="block text-xs font-bold text-slate-700"
                   >
                     Subject Domain
                   </label>
                   <select
-                    id="landing-subject-select"
+                    id="tinycrew-subject-select"
                     value={customSubject}
                     onChange={(e) =>
                       setCustomSubject(e.target.value as SubjectDomain)
                     }
-                    className="mt-1 w-full rounded-xl border border-[#EAD5C8] bg-white px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
+                    className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     {SUBJECT_DOMAINS.map((domain) => (
                       <option key={domain} value={domain}>
@@ -888,84 +770,84 @@ export default function LandingPage() {
 
                 <div>
                   <label
-                    htmlFor="landing-topic-title"
-                    className="block text-xs font-bold text-[#2C1B14]"
+                    htmlFor="tinycrew-topic-title"
+                    className="block text-xs font-bold text-slate-700"
                   >
                     Topic Title (optional)
                   </label>
                   <input
-                    id="landing-topic-title"
+                    id="tinycrew-topic-title"
                     type="text"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="e.g., Java Servlets or Snell's Law"
-                    className="mt-1 w-full rounded-xl border border-[#EAD5C8] bg-white px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
+                    placeholder="e.g., Snell's Law or Merge Sort"
+                    className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
 
               <div>
                 <label
-                  htmlFor="landing-study-input"
-                  className="block text-xs font-bold text-[#2C1B14]"
+                  htmlFor="tinycrew-study-input"
+                  className="block text-xs font-bold text-slate-700"
                 >
-                  Study Material, Problem, or Lecture Notes *
+                  Study Notes, Equation, Code, or Problem Prompt *
                 </label>
                 <textarea
-                  id="landing-study-input"
+                  id="tinycrew-study-input"
                   rows={5}
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Paste your study notes or problem prompt here..."
-                  className="mt-1 w-full rounded-xl border border-[#EAD5C8] bg-white px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
+                  placeholder="Paste your study material here..."
+                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
               <div>
                 <label
-                  htmlFor="landing-manual-question"
-                  className="block text-xs font-bold text-[#2C1B14]"
+                  htmlFor="tinycrew-manual-question"
+                  className="block text-xs font-bold text-slate-700"
                 >
                   Manual Practice Question (only if applying without AI
                   generation)
                 </label>
                 <textarea
-                  id="landing-manual-question"
+                  id="tinycrew-manual-question"
                   rows={2}
                   value={manualQuestion}
                   onChange={(e) => setManualQuestion(e.target.value)}
                   placeholder="Optional question for manual offline mode..."
-                  className="mt-1 w-full rounded-xl border border-[#EAD5C8] bg-white px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
+                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
 
               {customModalError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+                  className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
                 >
                   {customModalError}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#EAD5C8] pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   disabled={isGeneratingTopic}
-                  onClick={handleApplyManualSandbox}
-                  className="cursor-pointer rounded-xl border border-[#EAD5C8] bg-white px-4 py-2 text-xs font-bold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={handleApplyManualCustomTopic}
+                  className="cursor-pointer rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Use Notes Directly
                 </button>
                 <button
                   type="button"
                   disabled={isGeneratingTopic}
-                  onClick={() => void handleGenerateCustomSandbox()}
-                  className="cursor-pointer rounded-xl bg-[#D96B43] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => void handleGenerateCustomTopic()}
+                  className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isGeneratingTopic
-                    ? "Generating Study Sandbox..."
-                    : "Generate Free Study Sandbox"}
+                    ? "Generating Study Session..."
+                    : "Generate & Launch Study Session"}
                 </button>
               </div>
             </div>

@@ -2,6 +2,17 @@
 
 :root {
   color-scheme: light;
+  --tc-canvas: #f8f9fb;
+  --tc-card: #ffffff;
+  --tc-border: #e5e7eb;
+  --tc-ink: #111827;
+  --tc-muted: #6b7280;
+  --tc-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+  --tc-coral: #ff7a59;
+  --tc-cobalt: #2563eb;
+  --tc-mint: #10b981;
+  --tc-lavender: #8b5cf6;
+  --tc-amber: #f59e0b;
 }
 
 html {
@@ -9,9 +20,10 @@ html {
 }
 
 body {
-  background-color: #fdf2ec;
-  color: #2c1b14;
+  background-color: var(--tc-canvas);
+  color: var(--tc-ink);
   font-family:
+    var(--font-jakarta),
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -19,6 +31,13 @@ body {
     "Segoe UI",
     Roboto,
     sans-serif;
+}
+
+.tinycrew-card {
+  background-color: var(--tc-card);
+  border: 1px solid var(--tc-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--tc-shadow);
 }
 
 @keyframes messageSlideIn {
