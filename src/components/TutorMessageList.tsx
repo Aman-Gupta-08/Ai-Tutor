@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, ConceptCheckpoint } from "@/lib/types";
 
 export interface TutorMessageListProps {
   messages: readonly ChatMessage[];
@@ -8,6 +8,31 @@ export interface TutorMessageListProps {
   modeLead?: string;
   starterPrompt?: string;
   practiceQuestion: string;
+  topicTitle: string;
+  checkpoints: readonly ConceptCheckpoint[];
+  onQuickPrompt?: (promptText: string) => void;
+}
+
+function buildModeStarterBody(
+  tutorMode: string,
+  topicTitle: string,
+  practiceQuestion: string,
+  checkpoints: readonly ConceptCheckpoint[],
+  starterPrompt?: string
+): string {
+  const firstCp = checkpoints[0];
+  switch (tutorMode) {
+    case "Quiz Me":
+      return firstCp
+        ? `Checkpoint Quiz on "${topicTitle}": First, answer "${firstCp.title}" (${firstCp.description}) — and apply it to: ${practiceQuestion}`
+        : `Diagnostic Quiz on "${topicTitle}": ${practiceQuestion}`;
+    case "Explain Back":
+      return `Feynman Teach-Back on "${topicTitle}": In your own simple words, teach why this works from start to finish covering all ${checkpoints.length} checkpoints (${checkpoints.map((c) => c.title).join(", ")}). Question: ${practiceQuestion}`;
+    case "Code & Logic Coach":
+      return `State & Logic Trace on "${topicTitle}": Trace every key variable, condition, and step outcome for: ${practiceQuestion}`;
+    default:
+      return starterPrompt ?? `Explain your reasoning for: ${practiceQuestion}`;
+  }
 }
 
 function displayActionBadge(badge?: string): string | undefined {
@@ -45,8 +70,20 @@ export function TutorMessageList({
   modeLead,
   starterPrompt,
   practiceQuestion,
+  topicTitle,
+  checkpoints,
+  onQuickPrompt,
 }: TutorMessageListProps) {
   if (messages.length === 0) {
+    const modeActionPrompt =
+      tutorMode === "Quiz Me"
+        ? `Quiz me on "${topicTitle}": ask me the first diagnostic checkpoint question.`
+        : tutorMode === "Explain Back"
+          ? `Guide me for Explain Back on "${topicTitle}": what core idea should I explain first in my own words?`
+          : tutorMode === "Code & Logic Coach"
+            ? `Coach me step by step on "${topicTitle}": which starting state variables or rule should I trace first?`
+            : `Guide me step by step on "${topicTitle}": how should I start reasoning?`;
+
     return (
       <div className="flex items-start gap-3 rounded-xl border border-dashed border-[#D9B8A6] bg-[#FDF2EC] p-4 text-sm leading-relaxed text-[#5B4236]">
         <img
@@ -54,7 +91,7 @@ export function TutorMessageList({
           alt="Brainy Tutor mascot"
           className="h-10 w-10 shrink-0 rounded-full border border-[#EAD5C8] object-cover"
         />
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="font-bold text-[#2C1B14]">
             Brainy Tutor Coach · {tutorMode}
           </p>
@@ -64,8 +101,23 @@ export function TutorMessageList({
             </p>
           )}
           <p className="mt-1">
-            {starterPrompt ?? `Explain your reasoning for: ${practiceQuestion}`}
+            {buildModeStarterBody(
+              tutorMode,
+              topicTitle,
+              practiceQuestion,
+              checkpoints,
+              starterPrompt
+            )}
           </p>
+          {onQuickPrompt && (
+            <button
+              type="button"
+              onClick={() => onQuickPrompt(modeActionPrompt)}
+              className="mt-3 inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-[#D96B43] bg-white px-3 py-1.5 text-xs font-bold text-[#C85B32] shadow-2xs transition hover:bg-[#FFF5F0]"
+            >
+              ✨ Ask Me First ({tutorMode}) →
+            </button>
+          )}
         </div>
       </div>
     );

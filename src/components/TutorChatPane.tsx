@@ -63,20 +63,35 @@ export interface TutorChatPaneProps {
   onDismissError: () => void;
 }
 
-function getHelperChips(activeTopic: ConceptCardData): readonly string[] {
-  if (activeTopic.id === "binary-search") {
-    return ["low = ", "high = ", "mid = ", "array[mid] = ", "Iteration 1: "];
-  }
-  switch (activeTopic.subject) {
-    case "DSA & Coding":
-      return ["Step 1: ", "Stack: ", "push ", "pop ", "Time complexity: "];
-    case "Mathematics":
-    case "Physics":
-    case "Chemistry":
-      return ["Step 1: ", "Given: ", "Formula: ", "Therefore, "];
-    default:
-      return ["Key cause: ", "Stage 1: ", "Because ", "Result: "];
-  }
+function getHelperChips(
+  activeTopic: ConceptCardData,
+  tutorMode: TutorActivityMode
+): readonly string[] {
+  const modePrefixChip: Record<TutorActivityMode, string> = {
+    "Tutor Me": "",
+    "Quiz Me": "Quiz answer: ",
+    "Explain Back": "In my own words: ",
+    "Code & Logic Coach": "Trace state: ",
+  };
+
+  const prefix = modePrefixChip[tutorMode];
+  const baseChips = (() => {
+    if (activeTopic.id === "binary-search") {
+      return ["low = ", "high = ", "mid = ", "array[mid] = ", "Iteration 1: "];
+    }
+    switch (activeTopic.subject) {
+      case "DSA & Coding":
+        return ["Step 1: ", "Stack: ", "push ", "pop ", "Time complexity: "];
+      case "Mathematics":
+      case "Physics":
+      case "Chemistry":
+        return ["Step 1: ", "Given: ", "Formula: ", "Therefore, "];
+      default:
+        return ["Key cause: ", "Stage 1: ", "Because ", "Result: "];
+    }
+  })();
+
+  return prefix ? [prefix, ...baseChips] : baseChips;
 }
 
 function LightbulbIcon({ active }: { active: boolean }) {
@@ -159,7 +174,7 @@ export function TutorChatPane({
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  const helperChips = getHelperChips(activeTopic);
+  const helperChips = getHelperChips(activeTopic, tutorMode);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -541,6 +556,12 @@ export function TutorChatPane({
           modeLead={MODE_DESCRIPTIONS[tutorMode].starterLead}
           starterPrompt={activeTopic.starterPrompt}
           practiceQuestion={activeTopic.practiceQuestion}
+          topicTitle={activeTopic.title}
+          checkpoints={activeTopic.checkpoints}
+          onQuickPrompt={(text) => {
+            onDraftChange(text);
+            requestAnimationFrame(() => textareaRef.current?.focus());
+          }}
         />
 
         {isLoading && (
@@ -610,6 +631,12 @@ export function TutorChatPane({
         <label htmlFor="learner-explanation-input" className="sr-only">
           Your explanation
         </label>
+        {!state.isCompleted && draftMessage.trim().length === 0 && (
+          <p className="mb-2 text-[11px] font-medium text-[#6E5347]">
+            Write or speak your response for <strong>{tutorMode}</strong> above
+            before submitting (submitting blank uses a turn redirect).
+          </p>
+        )}
         {voiceNotice && (
           <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
             {voiceNotice}
