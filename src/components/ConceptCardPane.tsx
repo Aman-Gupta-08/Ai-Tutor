@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { BinarySearchArrayVisualizer } from "@/components/BinarySearchArrayVisualizer";
 import { PRESET_CONCEPT_CARDS } from "@/lib/conceptCard";
-import type { ConceptCardData, ConceptCheckpoint } from "@/lib/types";
+import type {
+  ChatMessage,
+  ConceptCardData,
+  ConceptCheckpoint,
+} from "@/lib/types";
 
 interface ConceptCardPaneProps {
   conceptCard: ConceptCardData;
   isLocked: boolean;
+  isCompleted: boolean;
+  draftMessage: string;
+  messages: readonly ChatMessage[];
   onSelectCard: (card: ConceptCardData) => void;
 }
 
@@ -14,6 +22,113 @@ interface GenerateCardApiResponse {
   success: boolean;
   data?: { conceptCard: ConceptCardData };
   error?: { code?: string; message?: string };
+}
+
+const STOPWORDS = new Set([
+  "that",
+  "this",
+  "with",
+  "from",
+  "when",
+  "then",
+  "each",
+  "both",
+  "into",
+  "using",
+  "what",
+  "which",
+  "where",
+  "about",
+  "after",
+  "before",
+  "explain",
+  "show",
+  "cover",
+  "value",
+]);
+
+function CheckCircle2Icon({ checked }: { checked: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+        checked ? "scale-110 text-emerald-600" : "scale-100 text-slate-400"
+      }`}
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function matchesCheckpoint(
+  checkpoint: ConceptCheckpoint,
+  text: string,
+  conceptCard: ConceptCardData
+): boolean {
+  const normalized = text.toLowerCase();
+  if (!normalized.trim()) {
+    return false;
+  }
+
+  if (conceptCard.id === "binary-search") {
+    switch (checkpoint.id) {
+      case "initial_bounds":
+        return (
+          /low\s*=?\s*0/.test(normalized) &&
+          (/high\s*=?\s*8/.test(normalized) || /0\s*(to|-|\.\.)\s*8/.test(normalized))
+        );
+      case "mid_formula":
+        return (
+          /\bmid\b/.test(normalized) &&
+          (/(low\s*\+\s*high)\s*\/\s*2/.test(normalized) ||
+            /floor/.test(normalized) ||
+            /mid\s*=?\s*4/.test(normalized))
+        );
+      case "boundary_updates":
+        return (
+          /low\s*=\s*(mid\s*\+\s*1|5)/.test(normalized) ||
+          /high\s*=\s*(mid\s*-\s*1|5)/.test(normalized)
+        );
+      case "iteration_trace":
+        return (
+          (/\b4\b/.test(normalized) &&
+            /\b6\b/.test(normalized) &&
+            /\b5\b/.test(normalized)) ||
+          (/\b23\b/.test(normalized) &&
+            /\b38\b/.test(normalized) &&
+            /\b31\b/.test(normalized))
+        );
+      case "final_outcome":
+        return (
+          /(index\s*(is|=|:|at)?\s*5|at\s*5\b)/.test(normalized) &&
+          (/3\s*(middle|elements?|steps?|iterations?|checks?|inspections?)/.test(
+            normalized
+          ) ||
+            /inspected\s*3/.test(normalized))
+        );
+    }
+  }
+
+  const keywords = `${checkpoint.title} ${checkpoint.description}`
+    .toLowerCase()
+    .replace(/[^a-z0-9_@]+/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length >= 4 && !STOPWORDS.has(word));
+
+  const uniqueKeywords = Array.from(new Set(keywords));
+  if (uniqueKeywords.length === 0) {
+    return false;
+  }
+
+  const hits = uniqueKeywords.filter((kw) => normalized.includes(kw)).length;
+  return hits >= Math.min(2, uniqueKeywords.length);
 }
 
 function buildManualConceptCard(
@@ -62,6 +177,9 @@ function buildManualConceptCard(
 export function ConceptCardPane({
   conceptCard,
   isLocked,
+  isCompleted,
+  draftMessage,
+  messages,
   onSelectCard,
 }: ConceptCardPaneProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -72,9 +190,41 @@ export function ConceptCardPane({
   const [isGenerating, setIsGenerating] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  const [selectedArrayIndex, setSelectedArrayIndex] = useState<number | null>(
+    null
+  );
+  const [showTraceSimulator, setShowTraceSimulator] = useState(false);
+  const [traceStepIndex, setTraceStepIndex] = useState(0);
+
+  // Lock simulator off whenever a fresh run begins or card changes
+  useEffect(() => {
+    if (!isCompleted) {
+      setShowTraceSimulator(false);
+      setTraceStepIndex(0);
+    }
+  }, [isCompleted, conceptCard.id]);
+
   const isCustomActive = !PRESET_CONCEPT_CARDS.some(
     (preset) => preset.id === conceptCard.id
   );
+
+  const combinedLearnerText = useMemo(() => {
+    const priorLearnerText = messages
+      .filter((m) => m.role === "learner")
+      .map((m) => m.content)
+      .join(" ");
+    return `${priorLearnerText} ${draftMessage}`.trim();
+  }, [messages, draftMessage]);
+
+  const checkpointMatches = useMemo(
+    () =>
+      conceptCard.checkpoints.map((cp) =>
+        matchesCheckpoint(cp, combinedLearnerText, conceptCard)
+      ),
+    [conceptCard, combinedLearnerText]
+  );
+
+  const matchedCount = checkpointMatches.filter(Boolean).length;
 
   function openModal() {
     if (isLocked) {
@@ -152,6 +302,18 @@ export function ConceptCardPane({
     setIsModalOpen(false);
   }
 
+  function handleTileSelect(index: number) {
+    setSelectedArrayIndex((prev) => (prev === index ? null : index));
+  }
+
+  const activeIterationStep =
+    showTraceSimulator &&
+    isCompleted &&
+    conceptCard.referenceIterations &&
+    conceptCard.referenceIterations[traceStepIndex]
+      ? conceptCard.referenceIterations[traceStepIndex]
+      : null;
+
   return (
     <aside
       aria-label="Active Concept Card and Practice Problem"
@@ -226,7 +388,7 @@ export function ConceptCardPane({
         <p className="mt-1 text-sm text-slate-600">{conceptCard.subtitle}</p>
       </div>
 
-      {/* Practice Problem */}
+      {/* Practice Problem + Interactive Array Sandbox */}
       <section aria-labelledby="practice-problem-heading" className="mb-6">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3
@@ -254,26 +416,51 @@ export function ConceptCardPane({
           )}
         </div>
 
-        {/* Array Grid (rendered for Binary Search preset) */}
+        {/* Interactive Array Visualizer for Binary Search */}
         {conceptCard.array && conceptCard.array.length > 0 && (
-          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="grid grid-cols-9 gap-1.5">
-              {conceptCard.array.map((value, index) => (
-                <div key={index} className="flex flex-col items-center">
-                  <span
-                    aria-label={`Index ${index}`}
-                    className="mb-1 font-mono text-[11px] font-semibold text-slate-500"
-                  >
-                    {index}
-                  </span>
-                  <div className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white font-mono text-sm font-bold text-slate-900 shadow-2xs">
-                    {value}
-                  </div>
-                </div>
-              ))}
+          <div className="mb-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500">
+                Click any tile to inspect its index &amp; value
+              </span>
+              {conceptCard.referenceIterations && (
+                <button
+                  type="button"
+                  disabled={!isCompleted}
+                  onClick={() => setShowTraceSimulator((prev) => !prev)}
+                  title={
+                    isCompleted
+                      ? "Toggle step-by-step pointer trace"
+                      : "Unlocks after run completion so answers aren't spoiled"
+                  }
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-55 ${
+                    showTraceSimulator && isCompleted
+                      ? "border-amber-300 bg-amber-50 text-amber-900"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {isCompleted
+                    ? showTraceSimulator
+                      ? "Hide Visual Pointer Trace"
+                      : "Step-by-Step Visual Pointer Trace"
+                    : "Visual Pointer Trace (Unlocks after run)"}
+                </button>
+              )}
             </div>
+
+            <BinarySearchArrayVisualizer
+              array={conceptCard.array}
+              selectedIndex={selectedArrayIndex}
+              onSelectIndex={handleTileSelect}
+              activeStep={activeIterationStep}
+              showTraceControls={showTraceSimulator && isCompleted}
+              stepIndex={traceStepIndex}
+              totalSteps={conceptCard.referenceIterations?.length ?? 0}
+              onStepChange={setTraceStepIndex}
+            />
+
             {conceptCard.formula && (
-              <p className="mt-3 rounded-lg bg-white px-3 py-2 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
+              <p className="rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
                 Formula: {conceptCard.formula}
               </p>
             )}
@@ -306,35 +493,63 @@ export function ConceptCardPane({
         </ul>
       </section>
 
-      {/* Required Checkpoints */}
+      {/* Live Interactive Checkpoint Tracker */}
       <section aria-labelledby="checkpoints-heading">
-        <h3
-          id="checkpoints-heading"
-          className="mb-2.5 text-xs font-semibold tracking-wider text-slate-500 uppercase"
-        >
-          {conceptCard.checkpoints.length} Required Explanation Checkpoints
-        </h3>
-        <ol className="space-y-2.5">
-          {conceptCard.checkpoints.map((cp, idx) => (
-            <li
-              key={cp.id}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
-            >
-              <div className="flex items-start gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
-                  {idx + 1}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    {cp.title}
-                  </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                    {cp.description}
-                  </p>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h3
+            id="checkpoints-heading"
+            className="text-xs font-semibold tracking-wider text-slate-500 uppercase"
+          >
+            Live Checkpoint Self-Check
+          </h3>
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+            {matchedCount} / {conceptCard.checkpoints.length} covered
+          </span>
+        </div>
+
+        <ol className="space-y-2">
+          {conceptCard.checkpoints.map((cp, idx) => {
+            const isMatched = checkpointMatches[idx];
+            return (
+              <li
+                key={cp.id}
+                className={`rounded-xl border p-3 transition-all duration-300 ${
+                  isMatched
+                    ? "border-emerald-300 bg-emerald-50/70 shadow-2xs"
+                    : "border-slate-200 bg-slate-50/70"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5">
+                    <CheckCircle2Icon checked={isMatched} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p
+                        className={`text-sm font-semibold transition-colors ${
+                          isMatched ? "text-emerald-950" : "text-slate-900"
+                        }`}
+                      >
+                        {idx + 1}. {cp.title}
+                      </p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          isMatched
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200/70 text-slate-600"
+                        }`}
+                      >
+                        {isMatched ? "Detected in draft" : "Pending"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                      {cp.description}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
       </section>
 
@@ -353,7 +568,7 @@ export function ConceptCardPane({
                   id="paste-notes-modal-title"
                   className="text-lg font-bold text-slate-900"
                 >
-                  Custom Topic & Study Material
+                  Custom Topic &amp; Study Material
                 </h3>
                 <p className="mt-1 text-xs text-slate-600">
                   Paste notes from any subject. Auto-generate a Concept Card

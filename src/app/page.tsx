@@ -116,6 +116,9 @@ export default function HomePage() {
             <ConceptCardPane
               conceptCard={activeConceptCard}
               isLocked={isCardLocked}
+              isCompleted={runState.isCompleted}
+              draftMessage={draftMessage}
+              messages={runState.messages}
               onSelectCard={handleSelectConceptCard}
             />
           </div>
