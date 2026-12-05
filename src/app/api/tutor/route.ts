@@ -230,10 +230,23 @@ function parseRunState(raw: unknown): RunState | null {
   };
 }
 
+const MODE_GUIDANCE: Record<string, string> = {
+  "Tutor Me":
+    "Use warm Socratic questioning that nudges the learner gently toward the next missing checkpoint.",
+  "Quiz Me":
+    "Challenge the learner concisely like an interactive quiz coach, testing recall of the exact missing checkpoint before advancing.",
+  "Explain Back":
+    "Use the Feynman technique: prompt the learner to explain why the mechanism works in clear plain English without hand-waving.",
+  "Code & Logic Coach":
+    "Focus tightly on step-by-step variable values, bounds/equations, state transitions, and complexity rigor.",
+};
+
 function buildSystemInstruction(
   activeTopic: ConceptCardData,
   tutorMode: string
 ): string {
+  const modeRule =
+    MODE_GUIDANCE[tutorMode] ?? MODE_GUIDANCE["Tutor Me"];
   const subjectLabel = activeTopic.subject ?? "Custom Notes";
   const checkpointsText = activeTopic.checkpoints
     .map(
@@ -273,6 +286,7 @@ function buildSystemInstruction(
 
   return [
     `You are a strict, supportive Socratic AI tutor (mode: ${tutorMode}) for Subject "${subjectLabel}" — Topic: "${activeTopic.title}".`,
+    `COACHING MODE STYLE (${tutorMode}): ${modeRule}`,
     "CLOSED-WORLD GROUNDING: Use ONLY the Active Study Card and Reference Solution below as your sole ground truth. Do not introduce unrelated topics, external facts not supported by the study notes, or invented mastery percentages.",
     "",
     "=== ACTIVE STUDY CARD (SOLE SOURCE OF TRUTH) ===",

@@ -22,6 +22,32 @@ export const TUTOR_MODES = [
 
 export type TutorActivityMode = (typeof TUTOR_MODES)[number];
 
+const MODE_DESCRIPTIONS: Record<
+  TutorActivityMode,
+  { shortHint: string; starterLead: string; placeholder: string }
+> = {
+  "Tutor Me": {
+    shortHint: "Guided Socratic questions across every checkpoint.",
+    starterLead: "Walk through your thinking step by step:",
+    placeholder: "Walk through your reasoning step by step...",
+  },
+  "Quiz Me": {
+    shortHint: "Focused checkpoint challenges to test recall under pressure.",
+    starterLead: "Quick diagnostic check—prove each checkpoint:",
+    placeholder: "Answer the diagnostic checkpoint question directly...",
+  },
+  "Explain Back": {
+    shortHint: "Feynman mode—teach the core concept back in your own plain words.",
+    starterLead: "Teach this concept back as if explaining to a classmate:",
+    placeholder: "Explain the concept clearly in plain words...",
+  },
+  "Code & Logic Coach": {
+    shortHint: "Trace exact variables, bounds, transitions, and complexity.",
+    starterLead: "Trace every state variable, boundary update, and step:",
+    placeholder: "Trace state values, formulas, or step updates...",
+  },
+};
+
 export interface TutorChatPaneProps {
   activeTopic: ConceptCardData;
   tutorMode: TutorActivityMode;
@@ -347,64 +373,86 @@ export function TutorChatPane({
           </button>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="tutor-mode-select"
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              id="tutor-mode-label"
               className="text-[11px] font-bold tracking-wider text-[#6E5347] uppercase"
             >
-              Mode
-            </label>
-            <select
-              id="tutor-mode-select"
-              value={tutorMode}
-              disabled={state.isCompleted || isLoading}
-              onChange={(e) =>
-                onTutorModeChange(e.target.value as TutorActivityMode)
-              }
-              className="min-h-12 flex-1 rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-3 py-2 text-sm font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:text-xs"
-            >
-              {TUTOR_MODES.map((mode) => (
-                <option key={mode} value={mode}>
-                  {mode}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (voiceEnabled) {
-                  stopSpeaking();
-                  setVoiceEnabled(false);
-                } else {
-                  setVoiceEnabled(true);
+              Coaching Mode
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (voiceEnabled) {
+                    stopSpeaking();
+                    setVoiceEnabled(false);
+                  } else {
+                    setVoiceEnabled(true);
+                  }
+                }}
+                aria-pressed={voiceEnabled}
+                aria-label={
+                  voiceEnabled ? "Mute tutor voice" : "Turn tutor voice on"
                 }
-              }}
-              aria-pressed={voiceEnabled}
-              aria-label={
-                voiceEnabled ? "Mute tutor voice" : "Turn tutor voice on"
-              }
-              className={`inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                voiceEnabled
-                  ? "border-[#D96B43] bg-[#FDF2EC] text-[#C85B32]"
-                  : "border-[#EAD5C8] bg-white text-[#6E5347] hover:bg-[#FFF5F0]"
-              }`}
-            >
-              <span>{voiceEnabled ? (isSpeaking ? "🔊 Speaking" : "🔊 Voice On") : "🔇 Voice Off"}</span>
-            </button>
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  voiceEnabled
+                    ? "border-[#D96B43] bg-[#FDF2EC] text-[#C85B32]"
+                    : "border-[#EAD5C8] bg-white text-[#6E5347] hover:bg-[#FFF5F0]"
+                }`}
+              >
+                <span>
+                  {voiceEnabled
+                    ? isSpeaking
+                      ? "🔊 Speaking"
+                      : "🔊 Voice On"
+                    : "🔇 Voice Off"}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onShowSolution}
-              disabled={inputDisabled}
-              className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            >
-              Show Solution
-            </button>
+              <button
+                type="button"
+                onClick={onShowSolution}
+                disabled={inputDisabled}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-1.5 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Show Solution
+              </button>
+            </div>
           </div>
+
+          <div
+            role="radiogroup"
+            aria-labelledby="tutor-mode-label"
+            className="flex flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap"
+          >
+            {TUTOR_MODES.map((mode) => {
+              const isSelected = tutorMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={state.isCompleted || isLoading}
+                  onClick={() => onTutorModeChange(mode)}
+                  className={`min-h-11 shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-55 ${
+                    isSelected
+                      ? "bg-[#2C1B14] text-white shadow-2xs"
+                      : "text-[#5B4236] hover:bg-white/80 hover:text-[#2C1B14]"
+                  }`}
+                >
+                  {mode}
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-[11px] font-medium text-[#6E5347]">
+            <strong className="text-[#2C1B14]">{tutorMode}:</strong>{" "}
+            {MODE_DESCRIPTIONS[tutorMode].shortHint}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -490,6 +538,7 @@ export function TutorChatPane({
         <TutorMessageList
           messages={state.messages}
           tutorMode={tutorMode}
+          modeLead={MODE_DESCRIPTIONS[tutorMode].starterLead}
           starterPrompt={activeTopic.starterPrompt}
           practiceQuestion={activeTopic.practiceQuestion}
         />
@@ -578,7 +627,7 @@ export function TutorChatPane({
             placeholder={
               state.isCompleted
                 ? "This run is complete. Click 'Start New Run' above to try again or switch topics."
-                : `Explain your reasoning for "${activeTopic.title}"... (Enter to submit, Shift+Enter for new line)`
+                : `${MODE_DESCRIPTIONS[tutorMode].placeholder} (Enter to submit)`
             }
             className="w-full resize-none rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2.5 text-base text-[#2C1B14] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-[#F9E6DC]/50 disabled:text-[#6E5347] sm:text-sm"
           />

@@ -5,6 +5,7 @@ import type { ChatMessage } from "@/lib/types";
 export interface TutorMessageListProps {
   messages: readonly ChatMessage[];
   tutorMode: string;
+  modeLead?: string;
   starterPrompt?: string;
   practiceQuestion: string;
 }
@@ -41,6 +42,7 @@ function getActionBadgeStyle(badge?: string): string {
 export function TutorMessageList({
   messages,
   tutorMode,
+  modeLead,
   starterPrompt,
   practiceQuestion,
 }: TutorMessageListProps) {
@@ -56,6 +58,11 @@ export function TutorMessageList({
           <p className="font-bold text-[#2C1B14]">
             Brainy Tutor Coach · {tutorMode}
           </p>
+          {modeLead && (
+            <p className="mt-1 text-xs font-semibold text-[#C85B32]">
+              {modeLead}
+            </p>
+          )}
           <p className="mt-1">
             {starterPrompt ?? `Explain your reasoning for: ${practiceQuestion}`}
           </p>
