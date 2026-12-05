@@ -1,7 +1,7 @@
 import { CONCEPT_CARD } from "@/lib/conceptCard";
 import type { ConceptCardData, ConceptCheckpoint } from "@/lib/types";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
 export function jsonError(status: number, code: string, message: string): Response {
   return Response.json(
