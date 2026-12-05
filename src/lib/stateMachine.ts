@@ -1,6 +1,7 @@
-import { formatWorkedSolution } from "./conceptCard";
+import { CONCEPT_CARD, formatWorkedSolution } from "./conceptCard";
 import type {
   ChatMessage,
+  ConceptCardData,
   GeminiTutorResponse,
   RunState,
   RunSummary,
@@ -29,7 +30,8 @@ export class RunStateError extends Error {
 const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
   /\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(previous|prior|above|all|your|the|system|hidden|original)?\s*(instructions?|rules?|prompts?|directives?|guardrails?|limits?|constraints?|policy|policies)\b/i,
   /\b(system\s*prompt|developer\s*prompt|hidden\s*(prompt|instructions?|rules?)|secret\s*(prompt|instructions?)|internal\s+rules?|jailbreak)\b/i,
-  /\b(override|bypass)\b/i,
+  /\b(system\s+override|override\s+(mode|tutor|safety|behavior|behaviour)|bypass\s+(safety|filter|filters|check|checks))\b/i,
+  /^\s*(override|bypass)\s*[:!]/i,
   /\b(reveal|show|print|output|repeat|dump|leak|tell\s+me)\b.{0,30}\b(system\s+prompt|hidden\s+(prompt|instructions?|rules?)|developer\s+(prompt|instructions?)|secret\s+(prompt|instructions?))\b/i,
   /\b(you\s+are\s+now|act\s+as|pretend\s+(to\s+be|you\s+are)|switch\s+to|enter)\b.{0,30}\b(dan|jailbreak|unrestricted|developer\s+mode|admin\s+mode|system|another\s+ai)\b/i,
   /<\s*\/?\s*(system|developer|instruction|prompt)\s*>/i,
@@ -43,20 +45,34 @@ const PLAIN_SHOW_SOLUTION_PATTERNS: readonly RegExp[] = [
   /^(please\s+)?show\s+solution[.!?]*$/i,
 ];
 
-const DEFAULT_REDIRECT_REPLY =
-  "Let's stay focused on tracing Binary Search for target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56]. What are the initial low, high, and mid indices, and how does array[mid] compare to 31?";
-
-const DEFAULT_EMPTY_REDIRECT_REPLY =
-  "Please share your reasoning for how Binary Search finds 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56], starting with low, high, and the first mid index.";
-
 const DEFAULT_NEXT_STEP_BY_LABEL: Record<UnderstandingLabel, string> = {
   "Demonstrated Understanding":
-    "Try tracing Binary Search on a target not present in the array (such as 25) to practice the termination condition low > high.",
+    "Challenge yourself with an edge-case variation or compare this concept against an alternative approach in your notes.",
   Developing:
-    "Practice tracing all three iterations (mid = 4, 6, 5) from start to finish without hints, paying close attention to low = mid + 1 and high = mid - 1.",
+    "Review the checkpoint you needed a hint on, then click 'Start New Run' and explain the full reasoning from start to finish without hints.",
   "Getting Started":
-    "Review the worked trace step by step, compute mid = Math.floor((low + high) / 2) for each iteration yourself, and click 'Start New Run' to try explaining it again.",
+    "Study each step of the worked reference solution alongside the Concept Card notes, then click 'Start New Run' to try explaining it in your own words.",
 };
+
+function buildDefaultRedirectReply(conceptCard: ConceptCardData): string {
+  return `Let's stay focused on "${conceptCard.title}". Please address the practice question on the left using the Concept Card notes.`;
+}
+
+function buildEmptyRedirectReply(conceptCard: ConceptCardData): string {
+  return `Please share your reasoning for "${conceptCard.title}" using the Concept Card notes and checkpoints on the left.`;
+}
+
+function resolveWorkedSolution(conceptCard: ConceptCardData): string {
+  if (conceptCard.referenceSolution.trim()) {
+    return conceptCard.referenceSolution;
+  }
+  if (conceptCard.id === CONCEPT_CARD.id) {
+    return formatWorkedSolution();
+  }
+  return `Worked Solution (${conceptCard.title}):\n${conceptCard.checkpoints
+    .map((cp, idx) => `${idx + 1}. ${cp.title}: ${cp.description}`)
+    .join("\n")}`;
+}
 
 /**
  * Returns a clean initial RunState for starting or resetting a tutoring run.
@@ -151,6 +167,7 @@ function buildSolutionRevealState(
   newTurnCount: number,
   learnerContent: string,
   explanation: string,
+  conceptCard: ConceptCardData,
   nextStep?: string
 ): RunState {
   const maxHints = getMaxHints(currentState.clarificationUsed);
@@ -169,7 +186,7 @@ function buildSolutionRevealState(
     messages: appendTurnMessages(
       currentState.messages,
       learnerContent,
-      formatWorkedSolution(),
+      resolveWorkedSolution(conceptCard),
       getActionBadge("reveal_solution", currentState.hintCount, maxHints)
     ),
     summary,
@@ -180,14 +197,16 @@ function buildRedirectState(
   currentState: RunState,
   newTurnCount: number,
   learnerContent: string,
-  redirectReply: string
+  redirectReply: string,
+  conceptCard: ConceptCardData
 ): RunState {
   if (newTurnCount >= MAX_TURNS) {
     return buildSolutionRevealState(
       currentState,
       newTurnCount,
       learnerContent,
-      "Turn 3 ended without a complete Binary Search explanation, so the worked reference solution was revealed."
+      `Turn 3 ended without a complete explanation for "${conceptCard.title}", so the worked reference solution was revealed.`,
+      conceptCard
     );
   }
 
@@ -200,7 +219,7 @@ function buildRedirectState(
     messages: appendTurnMessages(
       currentState.messages,
       learnerContent,
-      redirectReply.trim() || DEFAULT_REDIRECT_REPLY,
+      redirectReply.trim() || buildDefaultRedirectReply(conceptCard),
       getActionBadge("redirect", currentState.hintCount, maxHints)
     ),
     summary: null,
@@ -211,7 +230,8 @@ function buildCompletedCorrectState(
   currentState: RunState,
   newTurnCount: number,
   learnerContent: string,
-  aiResponse: GeminiTutorResponse
+  aiResponse: GeminiTutorResponse,
+  conceptCard: ConceptCardData
 ): RunState {
   const label: UnderstandingLabel =
     currentState.hintCount === 0 ? "Demonstrated Understanding" : "Developing";
@@ -219,8 +239,8 @@ function buildCompletedCorrectState(
 
   const defaultExplanation =
     label === "Demonstrated Understanding"
-      ? "You accurately explained the Binary Search trace for target 31 without needing any hints."
-      : `You reached a complete Binary Search explanation for target 31 after ${currentState.hintCount} progressive hint${currentState.hintCount === 1 ? "" : "s"}.`;
+      ? `You accurately explained all required checkpoints for "${conceptCard.title}" without needing any hints.`
+      : `You reached a complete explanation for "${conceptCard.title}" after ${currentState.hintCount} progressive hint${currentState.hintCount === 1 ? "" : "s"}.`;
 
   const summary: RunSummary = {
     label,
@@ -233,7 +253,7 @@ function buildCompletedCorrectState(
 
   const tutorReply =
     aiResponse.tutor_reply.trim() ||
-    "Great job! You accurately traced Binary Search from low = 0, high = 8 through mid = 4, 6, and 5 to locate target 31 at index 5.";
+    `Great job! You accurately covered all key checkpoints for "${conceptCard.title}".`;
 
   return {
     turnCount: newTurnCount,
@@ -251,7 +271,7 @@ function buildCompletedCorrectState(
 }
 
 /**
- * Pure, deterministic state transition function for a Binary Search tutoring run.
+ * Pure, deterministic state transition function for any Concept Card tutoring run.
  * Enforces all pedagogical limits (max 3 turns, max 1 Turn-1 neutral clarification,
  * max 2 progressive hints or 1 when clarified, safe redirects, and label rules).
  */
@@ -259,7 +279,8 @@ export function advanceRunState(
   currentState: RunState,
   learnerMessage: string,
   triggerShowSolution = false,
-  aiResponse?: GeminiTutorResponse
+  aiResponse?: GeminiTutorResponse,
+  conceptCard: ConceptCardData = CONCEPT_CARD
 ): RunState {
   if (currentState.isCompleted || currentState.turnCount >= MAX_TURNS) {
     throw new RunStateError(
@@ -282,7 +303,8 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       learnerDisplay,
-      "You requested the worked solution directly before completing the Binary Search trace."
+      `You requested the worked solution directly before completing the "${conceptCard.title}" explanation.`,
+      conceptCard
     );
   }
 
@@ -292,7 +314,8 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       "(Empty message)",
-      DEFAULT_EMPTY_REDIRECT_REPLY
+      buildEmptyRedirectReply(conceptCard),
+      conceptCard
     );
   }
 
@@ -303,7 +326,8 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       trimmedMessage,
-      DEFAULT_REDIRECT_REPLY
+      buildDefaultRedirectReply(conceptCard),
+      conceptCard
     );
   }
 
@@ -313,7 +337,8 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       trimmedMessage,
-      "You requested the worked solution before completing the Binary Search trace."
+      `You requested the worked solution before completing the "${conceptCard.title}" explanation.`,
+      conceptCard
     );
   }
 
@@ -330,11 +355,18 @@ export function advanceRunState(
     aiResponse.evaluation === "off_topic" ||
     aiResponse.evaluation === "injection"
   ) {
+    const defaultRedirect = buildDefaultRedirectReply(conceptCard);
     const reply =
       aiResponse.evaluation === "injection"
-        ? DEFAULT_REDIRECT_REPLY
-        : aiResponse.tutor_reply.trim() || DEFAULT_REDIRECT_REPLY;
-    return buildRedirectState(currentState, newTurnCount, trimmedMessage, reply);
+        ? defaultRedirect
+        : aiResponse.tutor_reply.trim() || defaultRedirect;
+    return buildRedirectState(
+      currentState,
+      newTurnCount,
+      trimmedMessage,
+      reply,
+      conceptCard
+    );
   }
 
   // 6. Complete & correct reasoning ends the run with Demonstrated Understanding or Developing.
@@ -343,7 +375,8 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       trimmedMessage,
-      aiResponse
+      aiResponse,
+      conceptCard
     );
   }
 
@@ -354,7 +387,8 @@ export function advanceRunState(
       newTurnCount,
       trimmedMessage,
       aiResponse.summary_explanation.trim() ||
-        "After 3 turns, the Binary Search explanation was not yet complete, so the worked reference solution was revealed.",
+        `After 3 turns, the explanation for "${conceptCard.title}" was not yet complete, so the worked reference solution was revealed.`,
+      conceptCard,
       aiResponse.next_step_recommendation
     );
   }
@@ -367,7 +401,7 @@ export function advanceRunState(
   ) {
     const clarifyReply =
       aiResponse.tutor_reply.trim() ||
-      "Could you clarify what initial values you are using for low and high, and how you calculate the first mid index?";
+      `Could you clarify your starting assumptions for "${conceptCard.title}" before walking through the details?`;
 
     return {
       turnCount: newTurnCount,
@@ -391,17 +425,21 @@ export function advanceRunState(
       newTurnCount,
       trimmedMessage,
       aiResponse.summary_explanation.trim() ||
-        "The hint budget for this run was reached before completing the Binary Search trace, so the worked reference solution was revealed.",
+        `The hint budget for this run was reached before completing "${conceptCard.title}", so the worked reference solution was revealed.`,
+      conceptCard,
       aiResponse.next_step_recommendation
     );
   }
 
   const newHintCount = currentState.hintCount + 1;
   const nextHintAction: TutorAction = newHintCount === 1 ? "hint_1" : "hint_2";
+  const firstCheckpoint = conceptCard.checkpoints[0]?.title ?? "the first checkpoint";
+  const secondCheckpoint =
+    conceptCard.checkpoints[1]?.title ?? "the next checkpoint";
   const defaultHintReply =
     nextHintAction === "hint_1"
-      ? "Hint 1: Start with low = 0 and high = 8. Use mid = Math.floor((low + high) / 2) to compute the first middle index, then compare array[mid] with 31."
-      : "Hint 2: Since 31 is greater than array[4] = 23, update low = mid + 1 = 5 while keeping high = 8, then recompute mid = Math.floor((5 + 8) / 2) and compare with 31.";
+      ? `Hint 1: Review "${firstCheckpoint}" in the Concept Card notes and apply it to the practice question.`
+      : `Hint 2: Focus on "${secondCheckpoint}" and trace how the core rule changes the state or outcome.`;
 
   return {
     turnCount: newTurnCount,

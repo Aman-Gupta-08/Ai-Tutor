@@ -3,9 +3,10 @@
 import type { FormEvent, KeyboardEvent } from "react";
 import { SummaryCard } from "@/components/SummaryCard";
 import { getMaxHints, MAX_TURNS } from "@/lib/stateMachine";
-import type { RunState } from "@/lib/types";
+import type { ConceptCardData, RunState } from "@/lib/types";
 
 interface TutorChatPaneProps {
+  conceptCard: ConceptCardData;
   state: RunState;
   draftMessage: string;
   onDraftChange: (value: string) => void;
@@ -40,6 +41,7 @@ function getActionBadgeStyle(badge?: string): string {
 }
 
 export function TutorChatPane({
+  conceptCard,
   state,
   draftMessage,
   onDraftChange,
@@ -106,18 +108,11 @@ export function TutorChatPane({
         {state.messages.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-relaxed text-slate-600">
             <p className="font-semibold text-slate-900">
-              Ready to trace Binary Search?
+              Ready to practice {conceptCard.title}?
             </p>
             <p className="mt-1">
-              Explain how Binary Search finds target{" "}
-              <strong className="font-mono text-slate-900">31</strong> in{" "}
-              <code className="font-mono text-slate-800">
-                [3, 8, 12, 17, 23, 31, 38, 42, 56]
-              </code>
-              . Include initial bounds, each{" "}
-              <code className="font-mono text-slate-800">mid</code> calculation,
-              boundary updates, final index, and how many middle elements are
-              inspected.
+              {conceptCard.starterPrompt ??
+                `Explain your reasoning for: ${conceptCard.practiceQuestion}`}
             </p>
           </div>
         ) : (
@@ -191,7 +186,11 @@ export function TutorChatPane({
 
         {/* End-of-Run Summary */}
         {state.isCompleted && state.summary && (
-          <SummaryCard summary={state.summary} onReset={onReset} />
+          <SummaryCard
+            summary={state.summary}
+            conceptCard={conceptCard}
+            onReset={onReset}
+          />
         )}
       </div>
 
@@ -201,7 +200,7 @@ export function TutorChatPane({
         className="border-t border-slate-200 bg-slate-50/70 p-4 sm:px-6"
       >
         <label htmlFor="learner-explanation-input" className="sr-only">
-          Your Binary Search explanation
+          Your explanation
         </label>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <textarea
@@ -213,8 +212,8 @@ export function TutorChatPane({
             disabled={inputDisabled}
             placeholder={
               state.isCompleted
-                ? "This run is complete. Click 'Start New Run' above to try again."
-                : "Explain how Binary Search finds 31 in the array above... (Press Enter to submit, Shift+Enter for a new line)"
+                ? "This run is complete. Click 'Start New Run' above to try again or switch topics."
+                : `Explain your answer for "${conceptCard.title}"... (Press Enter to submit, Shift+Enter for a new line)`
             }
             className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
           />

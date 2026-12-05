@@ -90,23 +90,6 @@ export const FINAL_INDEX = 5;
 
 export const MIDDLE_ELEMENTS_INSPECTED = 3;
 
-export const CONCEPT_CARD: ConceptCardData = {
-  title: "Binary Search on a Sorted Array",
-  subtitle:
-    "Trace how Binary Search locates target 31 in a zero-indexed ascending array.",
-  formula: BINARY_SEARCH_FORMULA,
-  timeComplexity: BINARY_SEARCH_TIME_COMPLEXITY,
-  spaceComplexity: BINARY_SEARCH_SPACE_COMPLEXITY,
-  learningNotes: BINARY_SEARCH_LEARNING_NOTES,
-  array: BINARY_SEARCH_ARRAY,
-  target: BINARY_SEARCH_TARGET,
-  checkpoints: REQUIRED_CHECKPOINTS,
-  referenceIterations: REFERENCE_ITERATIONS,
-  midSequence: MID_SEQUENCE,
-  finalIndex: FINAL_INDEX,
-  middleElementsInspected: MIDDLE_ELEMENTS_INSPECTED,
-};
-
 /**
  * Formats the locked 3-iteration Binary Search reference solution for display.
  */
@@ -122,3 +105,134 @@ export function formatWorkedSolution(): string {
     `Result: mid sequence ${MID_SEQUENCE.join(", ")}; target ${BINARY_SEARCH_TARGET} found at index ${FINAL_INDEX} after inspecting ${MIDDLE_ELEMENTS_INSPECTED} middle elements.`,
   ].join("\n");
 }
+
+export const CONCEPT_CARD: ConceptCardData = {
+  id: "binary-search",
+  title: "Binary Search on a Sorted Array",
+  subtitle:
+    "Trace how Binary Search locates target 31 in a zero-indexed ascending array.",
+  formula: BINARY_SEARCH_FORMULA,
+  timeComplexity: BINARY_SEARCH_TIME_COMPLEXITY,
+  spaceComplexity: BINARY_SEARCH_SPACE_COMPLEXITY,
+  learningNotes: BINARY_SEARCH_LEARNING_NOTES,
+  practiceQuestion:
+    "Explain step by step how Binary Search locates target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56], including initial low/high bounds, each mid calculation, boundary updates, final index, and total middle elements inspected.",
+  array: BINARY_SEARCH_ARRAY,
+  target: BINARY_SEARCH_TARGET,
+  checkpoints: REQUIRED_CHECKPOINTS,
+  referenceIterations: REFERENCE_ITERATIONS,
+  referenceSolution: formatWorkedSolution(),
+  midSequence: MID_SEQUENCE,
+  finalIndex: FINAL_INDEX,
+  middleElementsInspected: MIDDLE_ELEMENTS_INSPECTED,
+  starterPrompt:
+    "Explain how Binary Search finds target 31 in [3, 8, 12, 17, 23, 31, 38, 42, 56], starting with low, high, and your first mid calculation.",
+};
+
+export const SERVLET_CONFIG_CONTEXT_CARD: ConceptCardData = {
+  id: "java-servlets-config-context",
+  title: "Java Servlets: ServletConfig vs ServletContext",
+  subtitle:
+    "Distinguish per-servlet initialization parameters from application-wide shared context.",
+  learningNotes: [
+    "ServletConfig is created once per servlet by the container and holds initialization parameters scoped strictly to that single servlet.",
+    "ServletContext is a single shared object per web application (per JVM) accessible by all servlets and filters in the app.",
+    "In web.xml, ServletConfig parameters are declared via <init-param> inside a specific <servlet> block, whereas ServletContext parameters use <context-param> directly under <web-app>.",
+    "Inside a servlet, retrieve per-servlet params via getServletConfig().getInitParameter(name) and app-wide params via getServletContext().getInitParameter(name).",
+    "ServletContext also enables cross-servlet attribute sharing (setAttribute / getAttribute) across requests, while ServletConfig does not share parameters across different servlets.",
+  ],
+  practiceQuestion:
+    "A Java web app has two servlets, AuthServlet and ReportServlet. The app needs a shared databaseUrl accessible to both servlets, plus a maxLoginAttempts value used only by AuthServlet. Explain which object (ServletConfig or ServletContext) stores each parameter, how each is configured and read, and what happens if ReportServlet calls getServletConfig().getInitParameter(\"maxLoginAttempts\").",
+  checkpoints: [
+    {
+      id: "scope_distinction",
+      title: "Per-Servlet vs. App-Wide Scope",
+      description:
+        "Assign maxLoginAttempts to ServletConfig (per-servlet) and databaseUrl to ServletContext (shared across the web application).",
+    },
+    {
+      id: "configuration_tags",
+      title: "Deployment Configuration",
+      description:
+        "Explain <init-param> inside AuthServlet's <servlet> declaration (or @WebInitParam) vs. <context-param> at the <web-app> level.",
+    },
+    {
+      id: "retrieval_methods",
+      title: "API Retrieval Methods",
+      description:
+        "Show getServletConfig().getInitParameter(\"maxLoginAttempts\") vs. getServletContext().getInitParameter(\"databaseUrl\").",
+    },
+    {
+      id: "isolation_behavior",
+      title: "Cross-Servlet Isolation",
+      description:
+        "Explain that ReportServlet calling getServletConfig().getInitParameter(\"maxLoginAttempts\") returns null because ServletConfig is isolated per servlet.",
+    },
+  ],
+  referenceSolution: [
+    "Worked Solution (ServletConfig vs ServletContext):",
+    "1. Scope mapping: Store maxLoginAttempts in AuthServlet's ServletConfig (per-servlet scope) and databaseUrl in ServletContext (application-wide scope shared by both AuthServlet and ReportServlet).",
+    "2. Configuration: Declare maxLoginAttempts using <init-param> inside AuthServlet's <servlet> element (or @WebInitParam on AuthServlet), and declare databaseUrl using <context-param> directly under <web-app> in web.xml.",
+    "3. Retrieval: AuthServlet reads getServletConfig().getInitParameter(\"maxLoginAttempts\"); both servlets read getServletContext().getInitParameter(\"databaseUrl\").",
+    "4. Isolation result: When ReportServlet calls getServletConfig().getInitParameter(\"maxLoginAttempts\"), it receives null because each servlet has its own separate ServletConfig instance.",
+  ].join("\n"),
+  starterPrompt:
+    "Explain which object (ServletConfig or ServletContext) holds databaseUrl vs. maxLoginAttempts, how each is configured/read, and what ReportServlet gets if it requests maxLoginAttempts.",
+};
+
+export const HIBERNATE_VERSIONING_CARD: ConceptCardData = {
+  id: "hibernate-object-versioning",
+  title: "Hibernate Optimistic Locking (@Version)",
+  subtitle:
+    "Prevent lost updates across concurrent transactions using entity versioning.",
+  learningNotes: [
+    "Hibernate implements optimistic concurrency control using a @Version field (numeric counter or timestamp) mapped to a database version column.",
+    "Hibernate automatically initializes and increments the version field on entity updates; application code should never manually mutate @Version.",
+    "On flush/commit of an update, Hibernate appends the prior version to the SQL predicate: UPDATE table SET ..., version = version + 1 WHERE id = ? AND version = ?.",
+    "If another transaction already updated and committed the row, the WHERE clause matches 0 rows.",
+    "When 0 rows are affected, Hibernate throws StaleObjectStateException (wrapped in JPA as OptimisticLockException) and rolls back the conflicting update so no silent lost update occurs.",
+  ],
+  practiceQuestion:
+    "Two concurrent transactions T1 and T2 both load Order(id=42, version=1, total=100). T1 updates total to 120 and commits first. T2 then updates total to 150 and attempts to commit. Trace the SQL executed by T1 and T2, the resulting database version, and what happens to T2.",
+  checkpoints: [
+    {
+      id: "t1_sql_and_version",
+      title: "T1 Update & Version Increment",
+      description:
+        "Show T1 executes UPDATE orders SET total = 120, version = 2 WHERE id = 42 AND version = 1, succeeding (1 row affected) and advancing DB version to 2.",
+    },
+    {
+      id: "t2_stale_sql",
+      title: "T2 Stale Version Predicate",
+      description:
+        "Show T2 still executes WHERE id = 42 AND version = 1, which matches 0 rows because the database row now has version = 2.",
+    },
+    {
+      id: "exception_and_rollback",
+      title: "Conflict Detection & Exception",
+      description:
+        "Explain that 0 updated rows causes Hibernate/JPA to throw OptimisticLockException (wrapping StaleObjectStateException), preventing T2 from overwriting T1's update.",
+    },
+    {
+      id: "managed_version_rule",
+      title: "Hibernate-Managed @Version Rule",
+      description:
+        "Note that Hibernate manages @Version automatically (manual version edits bypass or corrupt optimistic checks).",
+    },
+  ],
+  referenceSolution: [
+    "Worked Solution (Hibernate @Version Optimistic Locking):",
+    "1. T1 commits first: Hibernate executes UPDATE orders SET total = 120, version = 2 WHERE id = 42 AND version = 1. One row matches, so the update commits and the database version becomes 2.",
+    "2. T2 attempts to commit next using its stale in-memory version (1): Hibernate executes UPDATE orders SET total = 150, version = 2 WHERE id = 42 AND version = 1.",
+    "3. Because the row in the database now has version = 2, T2's WHERE clause affects 0 rows.",
+    "4. Hibernate detects the 0-row update and throws StaleObjectStateException (JPA OptimisticLockException), aborting T2's commit and preventing a lost update of T1's change.",
+  ].join("\n"),
+  starterPrompt:
+    "Trace the SQL statements, version checks, and outcome when T1 commits before T2 on Order(id=42, version=1).",
+};
+
+export const PRESET_CONCEPT_CARDS: readonly ConceptCardData[] = [
+  CONCEPT_CARD,
+  SERVLET_CONFIG_CONTEXT_CARD,
+  HIBERNATE_VERSIONING_CARD,
+];

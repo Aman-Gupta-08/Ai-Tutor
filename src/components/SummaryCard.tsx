@@ -1,15 +1,14 @@
 "use client";
 
-import {
-  FINAL_INDEX,
-  MID_SEQUENCE,
-  MIDDLE_ELEMENTS_INSPECTED,
-  REFERENCE_ITERATIONS,
-} from "@/lib/conceptCard";
-import type { RunSummary, UnderstandingLabel } from "@/lib/types";
+import type {
+  ConceptCardData,
+  RunSummary,
+  UnderstandingLabel,
+} from "@/lib/types";
 
 interface SummaryCardProps {
   summary: RunSummary;
+  conceptCard: ConceptCardData;
   onReset: () => void;
 }
 
@@ -26,7 +25,15 @@ const LABEL_ACCENT_STYLES: Record<UnderstandingLabel, string> = {
   "Getting Started": "border-indigo-200 bg-indigo-50/40",
 };
 
-export function SummaryCard({ summary, onReset }: SummaryCardProps) {
+export function SummaryCard({
+  summary,
+  conceptCard,
+  onReset,
+}: SummaryCardProps) {
+  const hasIterationTable =
+    Boolean(conceptCard.referenceIterations) &&
+    (conceptCard.referenceIterations?.length ?? 0) > 0;
+
   return (
     <section
       aria-labelledby="understanding-summary-heading"
@@ -59,53 +66,68 @@ export function SummaryCard({ summary, onReset }: SummaryCardProps) {
           </p>
         </div>
 
-        {/* Worked Reference Table (when revealed) */}
+        {/* Worked Reference Solution (Table for Binary Search, or text for custom/preset topics) */}
         {summary.workedSolutionRevealed && (
           <div className="rounded-xl border border-slate-200/80 bg-white p-4">
             <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
               Worked Reference Solution
             </h4>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 font-semibold">Iter</th>
-                    <th className="py-2 pr-3 font-semibold">low</th>
-                    <th className="py-2 pr-3 font-semibold">high</th>
-                    <th className="py-2 pr-3 font-semibold">mid</th>
-                    <th className="py-2 pr-3 font-semibold">array[mid]</th>
-                    <th className="py-2 font-semibold">Decision</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-mono text-slate-800">
-                  {REFERENCE_ITERATIONS.map((step) => (
-                    <tr key={step.iteration}>
-                      <td className="py-2 pr-3 font-semibold">
-                        {step.iteration}
-                      </td>
-                      <td className="py-2 pr-3">{step.low}</td>
-                      <td className="py-2 pr-3">{step.high}</td>
-                      <td className="py-2 pr-3 font-bold text-indigo-700">
-                        {step.mid}
-                      </td>
-                      <td className="py-2 pr-3">{step.value}</td>
-                      <td className="py-2 font-sans text-slate-700">
-                        {step.decision}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-3 text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">Trace Summary:</span>{" "}
-              <code className="font-mono">mid</code> sequence{" "}
-              <code className="font-mono">{MID_SEQUENCE.join(", ")}</code> ·
-              Target found at index{" "}
-              <code className="font-mono">{FINAL_INDEX}</code> ·{" "}
-              <code className="font-mono">{MIDDLE_ELEMENTS_INSPECTED}</code>{" "}
-              middle elements inspected.
-            </p>
+
+            {hasIterationTable ? (
+              <>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-2 pr-3 font-semibold">Iter</th>
+                        <th className="py-2 pr-3 font-semibold">low</th>
+                        <th className="py-2 pr-3 font-semibold">high</th>
+                        <th className="py-2 pr-3 font-semibold">mid</th>
+                        <th className="py-2 pr-3 font-semibold">array[mid]</th>
+                        <th className="py-2 font-semibold">Decision</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-mono text-slate-800">
+                      {conceptCard.referenceIterations?.map((step) => (
+                        <tr key={step.iteration}>
+                          <td className="py-2 pr-3 font-semibold">
+                            {step.iteration}
+                          </td>
+                          <td className="py-2 pr-3">{step.low}</td>
+                          <td className="py-2 pr-3">{step.high}</td>
+                          <td className="py-2 pr-3 font-bold text-indigo-700">
+                            {step.mid}
+                          </td>
+                          <td className="py-2 pr-3">{step.value}</td>
+                          <td className="py-2 font-sans text-slate-700">
+                            {step.decision}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-slate-600">
+                  <span className="font-semibold text-slate-800">
+                    Trace Summary:
+                  </span>{" "}
+                  <code className="font-mono">mid</code> sequence{" "}
+                  <code className="font-mono">
+                    {(conceptCard.midSequence ?? []).join(", ")}
+                  </code>{" "}
+                  · Target found at index{" "}
+                  <code className="font-mono">{conceptCard.finalIndex}</code> ·{" "}
+                  <code className="font-mono">
+                    {conceptCard.middleElementsInspected}
+                  </code>{" "}
+                  middle elements inspected.
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                {conceptCard.referenceSolution}
+              </p>
+            )}
           </div>
         )}
 

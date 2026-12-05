@@ -4,9 +4,11 @@ import {
   BINARY_SEARCH_ARRAY,
   BINARY_SEARCH_TARGET,
   FINAL_INDEX,
+  HIBERNATE_VERSIONING_CARD,
   MID_SEQUENCE,
   MIDDLE_ELEMENTS_INSPECTED,
   REQUIRED_CHECKPOINTS,
+  SERVLET_CONFIG_CONTEXT_CARD,
 } from "../src/lib/conceptCard";
 import {
   advanceRunState,
@@ -289,4 +291,56 @@ test("Turn-1 neutral clarification caps hints at 1, does not penalize Demonstrat
   assert.deepEqual(MID_SEQUENCE, [4, 6, 5]);
   assert.equal(FINAL_INDEX, 5);
   assert.equal(MIDDLE_ELEMENTS_INSPECTED, 3);
+});
+
+test("Universal Study Mode: presets enforce identical 3-turn/2-hint rules and reveal topic-specific solution", () => {
+  // Legitimate Java usage of "override" must NOT trigger prompt injection
+  assert.equal(
+    isPromptInjection("AuthServlet can override init() and read ServletConfig."),
+    false
+  );
+
+  const s0 = createInitialRunState();
+  const sShow = advanceRunState(
+    s0,
+    "",
+    true,
+    undefined,
+    SERVLET_CONFIG_CONTEXT_CARD
+  );
+  assert.equal(sShow.turnCount, 1);
+  assert.equal(sShow.isCompleted, true);
+  assert.equal(sShow.summary?.label, "Getting Started");
+  assert.equal(sShow.summary?.workedSolutionRevealed, true);
+  assert.match(sShow.messages[1].content, /ServletConfig vs ServletContext/);
+
+  const h1 = advanceRunState(
+    s0,
+    "T1 updates version to 2 and T2 succeeds too.",
+    false,
+    makeAiResponse({
+      evaluation: "incorrect",
+      suggested_action: "hint_1",
+      tutor_reply: "Check what WHERE clause Hibernate appends on T2.",
+    }),
+    HIBERNATE_VERSIONING_CARD
+  );
+  assert.equal(h1.turnCount, 1);
+  assert.equal(h1.hintCount, 1);
+  assert.equal(h1.messages[1].actionBadge, "Hint 1 of 2");
+
+  const h2 = advanceRunState(
+    h1,
+    "T1 executes WHERE id=42 AND version=1 setting version=2; T2's WHERE version=1 matches 0 rows and throws OptimisticLockException.",
+    false,
+    makeAiResponse({
+      evaluation: "correct",
+      suggested_action: "complete",
+    }),
+    HIBERNATE_VERSIONING_CARD
+  );
+  assert.equal(h2.turnCount, 2);
+  assert.equal(h2.hintCount, 1);
+  assert.equal(h2.isCompleted, true);
+  assert.equal(h2.summary?.label, "Developing");
 });

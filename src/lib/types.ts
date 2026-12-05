@@ -66,17 +66,22 @@ export interface ReferenceIteration {
 }
 
 export interface ConceptCardData {
+  id: string;
   title: string;
   subtitle: string;
-  formula: string;
-  timeComplexity: string;
-  spaceComplexity: string;
   learningNotes: readonly string[];
-  array: readonly number[];
-  target: number;
+  practiceQuestion: string;
   checkpoints: readonly ConceptCheckpoint[];
-  referenceIterations: readonly ReferenceIteration[];
-  midSequence: readonly number[];
-  finalIndex: number;
-  middleElementsInspected: number;
+  referenceSolution: string;
+  starterPrompt?: string;
+  // Optional structured Binary Search metadata for array/table rendering
+  formula?: string;
+  timeComplexity?: string;
+  spaceComplexity?: string;
+  array?: readonly number[];
+  target?: number;
+  referenceIterations?: readonly ReferenceIteration[];
+  midSequence?: readonly number[];
+  finalIndex?: number;
+  middleElementsInspected?: number;
 }
