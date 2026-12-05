@@ -182,12 +182,19 @@ export function VisualStepCanvas({
 
     return (
       <div className="space-y-2.5">
-        <BinarySearchArrayVisualizer
-          array={activeTopic.array}
-          selectedIndex={selectedArrayIndex}
-          onSelectIndex={onSelectArrayIndex}
-          activeStep={matchedIteration}
-        />
+        <div className="overflow-x-auto touch-pan-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="min-w-[520px] sm:min-w-0">
+            <BinarySearchArrayVisualizer
+              array={activeTopic.array}
+              selectedIndex={selectedArrayIndex}
+              onSelectIndex={onSelectArrayIndex}
+              activeStep={matchedIteration}
+            />
+          </div>
+        </div>
+        <p className="text-[11px] font-medium text-[#6E5347] lg:hidden">
+          ↔ Swipe horizontally to inspect all array indices
+        </p>
         <div className="rounded-xl border border-[#EAD5C8] bg-[#FFF5F0] p-3">
           <p className="text-xs font-bold text-[#2C1B14]">
             Step {step.stepNumber}: {step.title}
@@ -215,24 +222,26 @@ export function VisualStepCanvas({
         </div>
         <h4 className="mt-2.5 text-sm font-bold text-[#2C1B14]">{step.title}</h4>
 
-        <div className="mt-3 grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs text-[#5B4236]">
-            <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
-              Before
+        <div className="mt-3 overflow-x-auto touch-pan-x pb-1">
+          <div className="grid min-w-[260px] grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs break-words text-[#5B4236]">
+              <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
+                Before
+              </span>
+              {highlights.before ?? "Initial expression"}
+            </div>
+            <span
+              aria-hidden="true"
+              className="text-center font-mono text-sm font-bold text-[#D96B43]"
+            >
+              →
             </span>
-            {highlights.before ?? "Initial expression"}
-          </div>
-          <span
-            aria-hidden="true"
-            className="text-center font-mono text-sm font-bold text-[#D96B43]"
-          >
-            →
-          </span>
-          <div className="rounded-lg border border-[#D96B43]/40 bg-[#FDF2EC] px-3 py-2 font-mono text-xs font-bold text-[#2C1B14]">
-            <span className="block text-[10px] font-semibold text-[#C85B32] uppercase">
-              Transformed
-            </span>
-            {highlights.after ?? "Result"}
+            <div className="rounded-lg border border-[#D96B43]/40 bg-[#FDF2EC] px-3 py-2 font-mono text-xs font-bold break-words text-[#2C1B14]">
+              <span className="block text-[10px] font-semibold text-[#C85B32] uppercase">
+                Transformed
+              </span>
+              {highlights.after ?? "Result"}
+            </div>
           </div>
         </div>
 
@@ -258,24 +267,26 @@ export function VisualStepCanvas({
         </div>
         <h4 className="mt-2.5 text-sm font-bold text-[#2C1B14]">{step.title}</h4>
 
-        <div className="mt-3 grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs text-[#2C1B14]">
-            <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
-              Reactants / Input
+        <div className="mt-3 overflow-x-auto touch-pan-x pb-1">
+          <div className="grid min-w-[260px] grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs break-words text-[#2C1B14]">
+              <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
+                Reactants / Input
+              </span>
+              {highlights.reactants ?? "Reactants"}
+            </div>
+            <span
+              aria-hidden="true"
+              className="text-center font-mono text-sm font-bold text-teal-700"
+            >
+              ⟶
             </span>
-            {highlights.reactants ?? "Reactants"}
-          </div>
-          <span
-            aria-hidden="true"
-            className="text-center font-mono text-sm font-bold text-teal-700"
-          >
-            ⟶
-          </span>
-          <div className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 font-mono text-xs font-bold text-teal-950">
-            <span className="block text-[10px] font-semibold text-teal-700 uppercase">
-              Products / Yield
-            </span>
-            {highlights.products ?? "Products"}
+            <div className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 font-mono text-xs font-bold break-words text-teal-950">
+              <span className="block text-[10px] font-semibold text-teal-700 uppercase">
+                Products / Yield
+              </span>
+              {highlights.products ?? "Products"}
+            </div>
           </div>
         </div>
 
@@ -334,6 +345,7 @@ export function VisualStagePane({
   );
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isMobileExpanded, setIsMobileExpanded] = useState(true);
 
   const visualSteps = activeTopic.visualSteps ?? [];
   const totalSteps = visualSteps.length;
@@ -385,11 +397,61 @@ export function VisualStagePane({
     setSelectedArrayIndex((prev) => (prev === index ? null : index));
   }
 
+  function handleJumpToChat() {
+    document
+      .getElementById("tutor-chat-pane")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <aside
+      id="visual-stage-pane"
       aria-label="AlgoVision Stage and Study Context Card"
-      className="space-y-5 rounded-2xl border border-[#EAD5C8] bg-white p-6 shadow-sm"
+      className="space-y-4 rounded-2xl border border-[#EAD5C8] bg-white p-4 shadow-sm md:space-y-5 md:p-6 lg:p-8"
     >
+      {/* Mobile / Tablet Pane Switcher & Collapse Bar */}
+      <div className="space-y-2 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Workspace panes"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={true}
+            onClick={() => setIsMobileExpanded(true)}
+            className="min-h-12 cursor-pointer rounded-lg bg-[#2C1B14] px-3 py-2 text-xs font-bold text-white shadow-2xs"
+          >
+            🎨 Visual Stage
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            onClick={handleJumpToChat}
+            className="min-h-12 cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-[#6E5347] transition hover:bg-white/70 hover:text-[#2C1B14]"
+          >
+            💬 Tutor Chat
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsMobileExpanded((prev) => !prev)}
+          aria-expanded={isMobileExpanded}
+          className="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl border border-[#EAD5C8] bg-[#FFF5F0] px-3.5 py-2 text-xs font-bold text-[#5B4236]"
+        >
+          <span>
+            {isMobileExpanded
+              ? "Hide Study Context & Visuals"
+              : `Show Visual Stage: ${activeTopic.title}`}
+          </span>
+          <span>{isMobileExpanded ? "▲" : "▼"}</span>
+        </button>
+      </div>
+
+      <div className={isMobileExpanded ? "space-y-5" : "hidden lg:block lg:space-y-5"}>
       {/* Context Card Header */}
       <div className="border-b border-[#F3E2D8] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -463,20 +525,29 @@ export function VisualStagePane({
         {!isCompleted ? (
           <div className="space-y-2.5">
             {activeTopic.array && activeTopic.array.length > 0 ? (
-              <BinarySearchArrayVisualizer
-                array={activeTopic.array}
-                selectedIndex={selectedArrayIndex}
-                onSelectIndex={handleTileSelect}
-                activeStep={null}
-              />
+              <>
+                <div className="overflow-x-auto touch-pan-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="min-w-[520px] sm:min-w-0">
+                    <BinarySearchArrayVisualizer
+                      array={activeTopic.array}
+                      selectedIndex={selectedArrayIndex}
+                      onSelectIndex={handleTileSelect}
+                      activeStep={null}
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] font-medium text-[#6E5347] lg:hidden">
+                  ↔ Swipe horizontally to view full array
+                </p>
+              </>
             ) : (
               <div className="rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-4 text-xs leading-relaxed text-[#5B4236]">
                 <p className="font-semibold text-[#2C1B14]">
                   Initial Problem State Ready
                 </p>
                 <p className="mt-1">
-                  Reason through the problem in the Socratic Tutor on the right
-                  using the notes and checkpoints below.
+                  Reason through the problem in the Socratic Tutor using the
+                  notes and checkpoints below.
                 </p>
               </div>
             )}
@@ -499,8 +570,8 @@ export function VisualStagePane({
             />
 
             <div className="rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
                   <button
                     type="button"
                     disabled={stepIndex <= 0}
@@ -508,7 +579,7 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex((prev) => Math.max(0, prev - 1));
                     }}
-                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-12 cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -521,7 +592,7 @@ export function VisualStagePane({
                       }
                       setIsPlaying((prev) => !prev);
                     }}
-                    className="cursor-pointer rounded-lg bg-[#D96B43] px-3 py-1 text-xs font-semibold text-white hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-12 cursor-pointer rounded-lg bg-[#D96B43] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isPlaying ? "Pause" : "Play"}
                   </button>
@@ -534,7 +605,7 @@ export function VisualStagePane({
                         Math.min(totalSteps - 1, prev + 1)
                       );
                     }}
-                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-12 cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -544,7 +615,7 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex(0);
                     }}
-                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-medium text-[#5B4236] hover:bg-[#F9E6DC]"
+                    className="min-h-12 cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 text-xs font-medium text-[#5B4236] hover:bg-[#F9E6DC]"
                   >
                     Reset
                   </button>
@@ -556,7 +627,7 @@ export function VisualStagePane({
               </div>
 
               {totalSteps > 1 && (
-                <div className="mt-2.5 flex items-center gap-3">
+                <div className="mt-2.5 flex min-h-12 items-center gap-3">
                   <label htmlFor="algovision-scrubber" className="sr-only">
                     Scrub visual step timeline
                   </label>
@@ -570,7 +641,7 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex(Number(e.target.value));
                     }}
-                    className="h-1.5 w-full cursor-pointer accent-[#D96B43]"
+                    className="h-2 w-full cursor-pointer accent-[#D96B43]"
                   />
                 </div>
               )}
@@ -659,6 +730,7 @@ export function VisualStagePane({
           })}
         </ol>
       </section>
+      </div>
     </aside>
   );
 }

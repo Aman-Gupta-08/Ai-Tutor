@@ -193,12 +193,35 @@ export function PocketTutorWidget() {
   }
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">
+    <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-6">
       {isOpen ? (
         <aside
           aria-label="Pocket Study Crew Mini-Assistant"
-          className="animate-message-in w-[calc(100vw-2rem)] max-w-sm rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.08)]"
+          onTouchStart={(e) => {
+            const startY = e.touches[0]?.clientY;
+            if (startY !== undefined) {
+              e.currentTarget.dataset.touchStartY = String(startY);
+            }
+          }}
+          onTouchEnd={(e) => {
+            const startY = Number(e.currentTarget.dataset.touchStartY);
+            const endY = e.changedTouches[0]?.clientY;
+            if (
+              Number.isFinite(startY) &&
+              endY !== undefined &&
+              endY - startY > 56
+            ) {
+              setIsOpen(false);
+            }
+          }}
+          className="animate-message-in max-h-[min(80dvh,560px)] w-[calc(100vw-2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.08)] sm:p-5"
         >
+          {/* Mobile Touch Swipe Handle */}
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-200 sm:hidden"
+          />
+
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
@@ -208,7 +231,7 @@ export function PocketTutorWidget() {
                   Pocket Study Crew
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Click any buddy for tips &amp; shortcuts
+                  Tap any buddy for tips &amp; shortcuts
                 </p>
               </div>
             </div>
@@ -216,7 +239,7 @@ export function PocketTutorWidget() {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Collapse Pocket Study Crew"
-              className="cursor-pointer rounded-full border border-slate-200 bg-[#F8F9FB] px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              className="inline-flex min-h-12 cursor-pointer items-center rounded-full border border-slate-200 bg-[#F8F9FB] px-3.5 py-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
             >
               Minimize
             </button>
@@ -235,7 +258,7 @@ export function PocketTutorWidget() {
                   key={member.id}
                   type="button"
                   onClick={() => handleSelectMember(member.id)}
-                  className={`flex cursor-pointer flex-col items-center rounded-2xl border p-1.5 transition focus:outline-none focus:ring-2 ${member.ringClass} ${
+                  className={`flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-2xl border p-1.5 transition focus:outline-none focus:ring-2 ${member.ringClass} ${
                     selected
                       ? `${member.softBgClass} ${member.borderClass} shadow-2xs`
                       : "border-transparent bg-[#F8F9FB] hover:border-slate-200"
@@ -276,14 +299,14 @@ export function PocketTutorWidget() {
             {/* Formula Tip & Focus Reminder */}
             <div className="mt-3 space-y-2 rounded-xl border border-white/80 bg-white p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold tracking-wide text-slate-500 uppercase text-[10px]">
+                <span className="text-[10px] font-bold tracking-wide text-slate-500 uppercase">
                   Quick Formula Tip
                 </span>
                 {activeMember.formulaTips.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setTipIndex((prev) => prev + 1)}
-                    className="cursor-pointer text-[11px] font-semibold text-slate-600 underline hover:text-slate-900"
+                    className="inline-flex min-h-12 cursor-pointer items-center px-1.5 text-[11px] font-semibold text-slate-600 underline hover:text-slate-900"
                   >
                     Next tip
                   </button>
@@ -299,14 +322,14 @@ export function PocketTutorWidget() {
             </div>
 
             {/* Jump to Subject Preset */}
-            <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-[11px] font-semibold text-slate-600">
                 Try {activeMember.recommendedSubject}
               </span>
               <Link
                 href={`/playground?subject=${encodeURIComponent(activeMember.recommendedSubject)}`}
                 onClick={() => setIsOpen(false)}
-                className={`inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-bold shadow-2xs transition ${activeMember.buttonClass}`}
+                className={`inline-flex min-h-12 items-center justify-center rounded-xl px-4 py-2 text-xs font-bold shadow-2xs transition ${activeMember.buttonClass}`}
               >
                 Open Preset →
               </Link>
@@ -318,7 +341,7 @@ export function PocketTutorWidget() {
           type="button"
           onClick={() => setIsOpen(true)}
           aria-expanded={isOpen}
-          className="group flex cursor-pointer items-center gap-2.5 rounded-full border border-[#E5E7EB] bg-white py-2 pr-4 pl-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_34px_rgba(0,0,0,0.12)] focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          className="group flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-[#E5E7EB] bg-white py-2 pr-3.5 pl-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_34px_rgba(0,0,0,0.12)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500/40 sm:gap-2.5 sm:pr-4"
         >
           <span className="flex -space-x-2">
             {STUDY_CREW.slice(0, 3).map((member) => (
@@ -331,9 +354,10 @@ export function PocketTutorWidget() {
             ))}
           </span>
           <span className="text-xs font-bold text-slate-900">
-            Pocket Study Crew
+            <span className="sm:hidden">Crew</span>
+            <span className="hidden sm:inline">Pocket Study Crew</span>
           </span>
-          <span className="rounded-full bg-[#F8F9FB] px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200 group-hover:bg-slate-100">
+          <span className="hidden rounded-full bg-[#F8F9FB] px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200 group-hover:bg-slate-100 sm:inline-flex">
             5 Buddies
           </span>
         </button>

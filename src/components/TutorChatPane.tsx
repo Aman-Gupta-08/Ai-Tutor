@@ -200,14 +200,46 @@ export function TutorChatPane({
     });
   }
 
+  function handleJumpToVisualStage() {
+    document
+      .getElementById("visual-stage-pane")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <section
+      id="tutor-chat-pane"
       aria-label="Brainy Tutor Socratic Workspace"
       className="flex flex-col rounded-2xl border border-[#EAD5C8] bg-white shadow-sm"
     >
-      {/* Header Controls: Mode Switcher, 3-Turn Stepper, Hint Tokens, Show Solution */}
-      <div className="space-y-3 border-b border-[#F3E2D8] px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Header Controls: Mobile Pane Switcher, Mode Switcher, 3-Turn Stepper, Hint Tokens, Show Solution */}
+      <div className="space-y-3 border-b border-[#F3E2D8] p-4 md:px-6 md:py-4">
+        <div
+          role="tablist"
+          aria-label="Switch workspace pane"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-1 lg:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            onClick={handleJumpToVisualStage}
+            className="min-h-12 cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-[#6E5347] transition hover:bg-white/70 hover:text-[#2C1B14]"
+          >
+            🎨 Visual Stage
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={true}
+            onClick={() => textareaRef.current?.focus()}
+            className="min-h-12 cursor-pointer rounded-lg bg-[#2C1B14] px-3 py-2 text-xs font-bold text-white shadow-2xs"
+          >
+            💬 Tutor Chat
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <label
               htmlFor="tutor-mode-select"
@@ -222,7 +254,7 @@ export function TutorChatPane({
               onChange={(e) =>
                 onTutorModeChange(e.target.value as TutorActivityMode)
               }
-              className="rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-2.5 py-1 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-3 py-2 text-sm font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:text-xs"
             >
               {TUTOR_MODES.map((mode) => (
                 <option key={mode} value={mode}>
@@ -236,7 +268,7 @@ export function TutorChatPane({
             type="button"
             onClick={onShowSolution}
             disabled={inputDisabled}
-            className="inline-flex cursor-pointer items-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-3.5 py-1.5 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             Show Solution
           </button>
@@ -327,7 +359,7 @@ export function TutorChatPane({
       </div>
 
       {/* Chat Stream */}
-      <div className="flex-1 space-y-4 p-5">
+      <div className="flex-1 space-y-4 p-4 md:p-6">
         {state.messages.length === 0 ? (
           <div className="flex items-start gap-3 rounded-xl border border-dashed border-[#D9B8A6] bg-[#FDF2EC] p-4 text-sm leading-relaxed text-[#5B4236]">
             <img
@@ -426,7 +458,7 @@ export function TutorChatPane({
             <button
               type="button"
               onClick={onDismissError}
-              className="shrink-0 cursor-pointer text-xs font-semibold text-rose-700 underline hover:text-rose-900"
+              className="inline-flex min-h-12 shrink-0 cursor-pointer items-center px-2 text-xs font-semibold text-rose-700 underline hover:text-rose-900"
             >
               Dismiss
             </button>
@@ -450,10 +482,10 @@ export function TutorChatPane({
       {/* Subject-Aware Quick-Start & Symbol Chips + Input Form */}
       <form
         onSubmit={handleFormSubmit}
-        className="border-t border-[#EAD5C8] bg-[#FDF2EC]/70 p-4 sm:px-5"
+        className="sticky bottom-0 z-10 border-t border-[#EAD5C8] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6"
       >
-        <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-medium text-[#6E5347]">
+        <div className="mb-2.5 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <span className="mr-1 shrink-0 text-[11px] font-medium text-[#6E5347]">
             Quick insert:
           </span>
           {helperChips.map((chip) => (
@@ -462,7 +494,7 @@ export function TutorChatPane({
               type="button"
               disabled={inputDisabled}
               onClick={() => handleInsertChip(chip)}
-              className="cursor-pointer rounded-md border border-[#EAD5C8] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#5B4236] transition hover:border-[#D96B43] hover:bg-[#FFF5F0] hover:text-[#C85B32] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-12 shrink-0 cursor-pointer items-center rounded-lg border border-[#EAD5C8] bg-[#FFF5F0] px-3 py-1.5 font-mono text-xs font-medium text-[#5B4236] transition hover:border-[#D96B43] hover:bg-[#F9E6DC] hover:text-[#C85B32] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {chip.trimEnd()}
             </button>
@@ -486,12 +518,12 @@ export function TutorChatPane({
                 ? "This run is complete. Click 'Start New Run' above to try again or switch topics."
                 : `Explain your reasoning for "${activeTopic.title}"... (Enter to submit, Shift+Enter for new line)`
             }
-            className="w-full resize-none rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2.5 text-sm text-[#2C1B14] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-[#F9E6DC]/50 disabled:text-[#6E5347]"
+            className="w-full resize-none rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2.5 text-base text-[#2C1B14] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-[#F9E6DC]/50 disabled:text-[#6E5347] sm:text-sm"
           />
           <button
             type="submit"
             disabled={inputDisabled}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#D9B8A6]"
+            className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#D9B8A6] sm:w-auto"
           >
             {isLoading ? "Sending..." : "Submit"}
           </button>

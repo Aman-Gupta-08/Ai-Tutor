@@ -196,6 +196,7 @@ export default function TinycrewHomePage() {
   const [activeSceneKey, setActiveSceneKey] =
     useState<DemoSceneKey>("binary_search");
   const [visibleLinesCount, setVisibleLinesCount] = useState(5);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Custom Topic Generator Modal state
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
@@ -306,8 +307,11 @@ export default function TinycrewHomePage() {
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
       {/* 1. Clean Floating Top Navbar */}
       <div className="sticky top-3 z-30 px-4 pt-3 sm:px-6 lg:px-8">
-        <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-full border border-[#E5E7EB] bg-white/95 px-4 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] backdrop-blur-md sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
+        <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border border-[#E5E7EB] bg-white/95 px-4 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.04)] backdrop-blur-md sm:px-6">
+          <Link
+            href="/"
+            className="flex min-h-12 items-center gap-2.5 rounded-full pr-2"
+          >
             <StudyCrewAvatar memberId="mochi" size="sm" />
             <span className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
               StudyCrew <span className="text-[#2563EB]">AI</span>
@@ -316,65 +320,208 @@ export default function TinycrewHomePage() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-xs font-semibold text-slate-600 md:flex"
+            className="hidden items-center gap-6 text-xs font-semibold text-slate-600 lg:flex"
           >
             <a
               href="#how-it-works"
-              className="transition hover:text-slate-950"
+              className="inline-flex min-h-12 items-center px-1 transition hover:text-slate-950"
             >
               How It Works
             </a>
-            <a href="#subjects" className="transition hover:text-slate-950">
+            <a
+              href="#subjects"
+              className="inline-flex min-h-12 items-center px-1 transition hover:text-slate-950"
+            >
               Subjects
             </a>
-            <a href="#live-demo" className="transition hover:text-slate-950">
+            <a
+              href="#live-demo"
+              className="inline-flex min-h-12 items-center px-1 transition hover:text-slate-950"
+            >
               Live Demo
             </a>
             <Link
               href="/playground"
-              className="transition hover:text-slate-950"
+              className="inline-flex min-h-12 items-center px-1 transition hover:text-slate-950"
             >
               Workspace
             </Link>
           </nav>
 
-          <Link
-            href="/playground"
-            className="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800"
-          >
-            Launch Study Sandbox
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/playground"
+              className="hidden min-h-12 items-center rounded-full bg-slate-900 px-5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 lg:inline-flex"
+            >
+              Launch Study Sandbox
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav-overlay"
+              aria-label={
+                isMobileMenuOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              className="inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F8F9FB] text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:hidden"
+            >
+              {isMobileMenuOpen ? (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M4 7h16" />
+                  <path d="M4 12h16" />
+                  <path d="M4 17h16" />
+                </svg>
+              )}
+            </button>
+          </div>
         </header>
       </div>
 
+      {/* Collapsible Mobile / Tablet Hamburger Overlay Menu */}
+      {isMobileMenuOpen && (
+        <div
+          id="mobile-nav-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+          className="fixed inset-0 z-50 flex flex-col bg-slate-900/45 p-4 backdrop-blur-sm lg:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        >
+          <div
+            className="animate-message-in mx-auto mt-2 w-full max-w-md rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <StudyCrewAvatar memberId="mochi" size="sm" />
+                <span className="text-base font-extrabold tracking-tight text-slate-900">
+                  StudyCrew <span className="text-[#2563EB]">AI</span>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F8F9FB] text-slate-700 transition hover:bg-slate-100"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  className="h-5 w-5"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <nav
+              aria-label="Mobile navigation links"
+              className="mt-4 flex flex-col gap-2"
+            >
+              <a
+                href="#how-it-works"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-12 items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-[#F8F9FB] hover:text-slate-900"
+              >
+                <span>How It Works</span>
+                <span className="text-slate-400">→</span>
+              </a>
+              <a
+                href="#subjects"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-12 items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-[#F8F9FB] hover:text-slate-900"
+              >
+                <span>Subjects</span>
+                <span className="text-slate-400">→</span>
+              </a>
+              <a
+                href="#live-demo"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-12 items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-[#F8F9FB] hover:text-slate-900"
+              >
+                <span>Live Demo</span>
+                <span className="text-slate-400">→</span>
+              </a>
+              <Link
+                href="/playground"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-12 items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-[#F8F9FB] hover:text-slate-900"
+              >
+                <span>Workspace</span>
+                <span className="text-slate-400">→</span>
+              </Link>
+            </nav>
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <Link
+                href="/playground"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="flex min-h-12 w-full items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800"
+              >
+                Launch Sandbox →
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 2. Hero Section + Live Interactive Crew Chat Demo */}
-      <section className="mx-auto max-w-6xl px-4 pt-12 pb-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-6xl p-4 pt-8 pb-10 md:p-6 md:pt-12 md:pb-12 lg:p-8 lg:pt-14">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1 text-xs font-bold text-slate-700 shadow-2xs">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs">
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
             Teach, Don&apos;t Tell · Socratic 3-Turn Study Platform
           </span>
 
-          <h1 className="mt-5 text-4xl leading-[1.12] font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+          <h1 className="mt-5 text-3xl leading-[1.12] font-extrabold tracking-tight text-slate-900 md:text-5xl lg:text-6xl">
             Master Any Subject With Your{" "}
             <span className="bg-gradient-to-r from-[#FF7A59] via-[#8B5CF6] to-[#2563EB] bg-clip-text text-transparent">
               3D AI Study Crew
             </span>
           </h1>
 
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base lg:text-lg">
             Guided 3-turn Socratic reasoning with progressive hints, Study-Only
             focus guardrails, and unlocked AlgoVision visual step playback—zero
             login required.
           </p>
 
           {/* Subject Filter Pills */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             {SUBJECT_FILTER_PILLS.map((subject) => (
               <Link
                 key={subject}
                 href={`/playground?subject=${encodeURIComponent(subject)}`}
-                className="rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"
+                className="inline-flex min-h-12 items-center rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"
               >
                 {subject}
               </Link>
@@ -385,13 +532,13 @@ export default function TinycrewHomePage() {
         {/* Centerpiece Interactive Crew Chat Showcase Card */}
         <div
           id="live-demo"
-          className="tinycrew-card mx-auto mt-10 max-w-4xl overflow-hidden p-5 sm:p-7"
+          className="tinycrew-card mx-auto mt-10 max-w-4xl overflow-hidden p-4 md:p-6 lg:p-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
             <div
               role="tablist"
               aria-label="Interactive crew demo scenes"
-              className="flex flex-wrap gap-1.5 rounded-2xl bg-[#F8F9FB] p-1.5"
+              className="flex flex-nowrap gap-1.5 overflow-x-auto rounded-2xl bg-[#F8F9FB] p-1.5 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {DEMO_SCENES.map((scene) => {
                 const isActive = scene.key === activeScene.key;
@@ -402,7 +549,7 @@ export default function TinycrewHomePage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveSceneKey(scene.key)}
-                    className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                    className={`min-h-12 shrink-0 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold transition ${
                       isActive
                         ? "bg-white text-slate-900 shadow-2xs"
                         : "text-slate-500 hover:text-slate-900"
@@ -421,14 +568,14 @@ export default function TinycrewHomePage() {
                   setCustomModalError(null);
                   setIsCustomModalOpen(true);
                 }}
-                className="inline-flex cursor-pointer items-center rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700"
+                className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 lg:w-auto"
               >
                 Try This Topic Live →
               </button>
             ) : (
               <Link
                 href={activeScene.href}
-                className="inline-flex items-center rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-blue-700 lg:w-auto"
               >
                 Try This Topic Live →
               </Link>
@@ -506,7 +653,7 @@ export default function TinycrewHomePage() {
       </section>
 
       {/* 3. Meet Your Study Crew Bento Grid */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8">
         <div className="mb-8 text-center">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             Meet Your 5-Member AI Study Crew
@@ -521,7 +668,7 @@ export default function TinycrewHomePage() {
           {STUDY_CREW.map((member) => (
             <div
               key={member.id}
-              className="group flex flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_40px_rgba(0,0,0,0.07)]"
+              className="group flex flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_40px_rgba(0,0,0,0.07)] md:p-5"
             >
               <div>
                 <div
@@ -548,7 +695,7 @@ export default function TinycrewHomePage() {
 
               <Link
                 href={`/playground?subject=${encodeURIComponent(member.recommendedSubject)}`}
-                className="mt-4 inline-flex items-center text-xs font-bold text-slate-800 transition group-hover:text-blue-600"
+                className="mt-4 inline-flex min-h-12 items-center rounded-xl px-1 text-xs font-bold text-slate-800 transition group-hover:text-blue-600"
               >
                 Try {member.recommendedSubject} →
               </Link>
@@ -560,7 +707,7 @@ export default function TinycrewHomePage() {
       {/* 4. How It Works (3-Step Bento Strip) */}
       <section
         id="how-it-works"
-        className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8"
+        className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8"
       >
         <div className="mb-8 text-center">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -572,11 +719,11 @@ export default function TinycrewHomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="flex flex-col gap-5 lg:flex-row">
           {HOW_IT_WORKS_STEPS.map((item) => (
             <div
               key={item.step}
-              className="tinycrew-card flex flex-col justify-between p-6"
+              className="tinycrew-card flex flex-1 flex-col justify-between p-4 md:p-6"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -602,9 +749,9 @@ export default function TinycrewHomePage() {
       {/* 5. Subject & Custom Notes Launcher Section */}
       <section
         id="subjects"
-        className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8"
+        className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8"
       >
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-8 flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
               Jump Straight Into a Study Session
@@ -616,7 +763,7 @@ export default function TinycrewHomePage() {
           </div>
           <Link
             href="/playground"
-            className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
+            className="inline-flex min-h-12 items-center rounded-full border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
           >
             Open Full Workspace →
           </Link>
@@ -630,7 +777,7 @@ export default function TinycrewHomePage() {
               setCustomModalError(null);
               setIsCustomModalOpen(true);
             }}
-            className="group flex cursor-pointer flex-col justify-between rounded-3xl border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50/80 to-white p-6 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="group flex min-h-12 cursor-pointer flex-col justify-between rounded-3xl border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50/80 to-white p-4 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 md:p-6"
           >
             <div>
               <span className="inline-flex items-center rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white">
@@ -660,7 +807,7 @@ export default function TinycrewHomePage() {
                 key={preset.id}
                 type="button"
                 onClick={() => launchPlaygroundWithCard(preset)}
-                className="group flex cursor-pointer flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-6 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="group flex min-h-12 cursor-pointer flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-4 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 md:p-6"
               >
                 <div>
                   <span
@@ -686,9 +833,9 @@ export default function TinycrewHomePage() {
       </section>
 
       {/* 6. Minimalist Rounded Footer */}
-      <footer className="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6 lg:px-8">
-        <div className="tinycrew-card flex flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs text-slate-600">
-          <div className="flex items-center gap-2.5">
+      <footer className="mx-auto max-w-6xl p-4 pt-4 pb-24 sm:pb-14 md:px-6 lg:px-8">
+        <div className="tinycrew-card flex flex-col items-start justify-between gap-4 px-5 py-5 text-xs text-slate-600 lg:flex-row lg:items-center lg:px-6">
+          <div className="flex flex-wrap items-center gap-2.5">
             <StudyCrewAvatar memberId="sprout" size="sm" />
             <span className="font-extrabold text-slate-900">StudyCrew AI</span>
             <span className="text-slate-400">·</span>
@@ -696,13 +843,22 @@ export default function TinycrewHomePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4 font-semibold">
-            <a href="#live-demo" className="hover:text-slate-900">
+            <a
+              href="#live-demo"
+              className="inline-flex min-h-12 items-center hover:text-slate-900"
+            >
               Live Demo
             </a>
-            <a href="#subjects" className="hover:text-slate-900">
+            <a
+              href="#subjects"
+              className="inline-flex min-h-12 items-center hover:text-slate-900"
+            >
               Subjects
             </a>
-            <Link href="/playground" className="text-blue-600 hover:underline">
+            <Link
+              href="/playground"
+              className="inline-flex min-h-12 items-center text-blue-600 hover:underline"
+            >
               Launch Study Sandbox
             </Link>
           </div>
@@ -717,7 +873,7 @@ export default function TinycrewHomePage() {
           aria-labelledby="tinycrew-custom-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-2xl md:p-6">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <StudyCrewAvatar memberId="pixel" size="md" />
@@ -737,7 +893,7 @@ export default function TinycrewHomePage() {
               <button
                 type="button"
                 onClick={() => setIsCustomModalOpen(false)}
-                className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="min-h-12 cursor-pointer rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
                 Close
               </button>
@@ -758,7 +914,7 @@ export default function TinycrewHomePage() {
                     onChange={(e) =>
                       setCustomSubject(e.target.value as SubjectDomain)
                     }
-                    className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="mt-1 min-h-12 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-base text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                   >
                     {SUBJECT_DOMAINS.map((domain) => (
                       <option key={domain} value={domain}>
@@ -781,7 +937,7 @@ export default function TinycrewHomePage() {
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder="e.g., Snell's Law or Merge Sort"
-                    className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="mt-1 min-h-12 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-base text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                   />
                 </div>
               </div>
@@ -799,7 +955,7 @@ export default function TinycrewHomePage() {
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
                   placeholder="Paste your study material here..."
-                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2.5 text-base text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 />
               </div>
 
@@ -817,7 +973,7 @@ export default function TinycrewHomePage() {
                   value={manualQuestion}
                   onChange={(e) => setManualQuestion(e.target.value)}
                   placeholder="Optional question for manual offline mode..."
-                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2.5 text-base text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:text-sm"
                 />
               </div>
 
@@ -830,12 +986,12 @@ export default function TinycrewHomePage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <div className="flex flex-col-reverse items-stretch justify-end gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
                 <button
                   type="button"
                   disabled={isGeneratingTopic}
                   onClick={handleApplyManualCustomTopic}
-                  className="cursor-pointer rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-12 cursor-pointer rounded-full border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Use Notes Directly
                 </button>
@@ -843,7 +999,7 @@ export default function TinycrewHomePage() {
                   type="button"
                   disabled={isGeneratingTopic}
                   onClick={() => void handleGenerateCustomTopic()}
-                  className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-h-12 cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isGeneratingTopic
                     ? "Generating Study Session..."
