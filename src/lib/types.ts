@@ -18,6 +18,56 @@ export type EvaluationStatus =
   | "off_topic"
   | "injection";
 
+export type SubjectDomain =
+  | "DSA & Coding"
+  | "Mathematics"
+  | "Physics"
+  | "Chemistry"
+  | "Biology"
+  | "History"
+  | "Geography"
+  | "Custom Notes";
+
+export type VisualStepKind =
+  | "array_pointers"
+  | "equation"
+  | "reaction"
+  | "concept_node";
+
+export interface VisualStepBadge {
+  label: string;
+  value: string;
+}
+
+export interface VisualStepHighlights {
+  kind: VisualStepKind;
+  // DSA pointer trace highlights
+  low?: number;
+  mid?: number;
+  high?: number;
+  inspectedValue?: number | string;
+  // Math / Physics equation transformation highlights
+  before?: string;
+  after?: string;
+  rule?: string;
+  // Chemistry reaction step highlights
+  reactants?: string;
+  products?: string;
+  conditions?: string;
+  // Biology / History / Geography concept or timeline node highlights
+  nodeLabel?: string;
+  stageOrDate?: string;
+  relation?: string;
+  badges?: readonly VisualStepBadge[];
+}
+
+export interface VisualStep {
+  stepNumber: number;
+  title: string;
+  description: string;
+  highlights: VisualStepHighlights;
+}
+
 export interface ChatMessage {
   id: string;
   role: "learner" | "tutor";
@@ -67,12 +117,14 @@ export interface ReferenceIteration {
 
 export interface ConceptCardData {
   id: string;
+  subject?: SubjectDomain;
   title: string;
   subtitle: string;
   learningNotes: readonly string[];
   practiceQuestion: string;
   checkpoints: readonly ConceptCheckpoint[];
   referenceSolution: string;
+  visualSteps?: readonly VisualStep[];
   starterPrompt?: string;
   // Optional structured Binary Search metadata for array/table rendering
   formula?: string;

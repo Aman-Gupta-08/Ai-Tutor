@@ -13,6 +13,9 @@ export const MAX_TURNS = 3;
 export const DEFAULT_MAX_HINTS = 2;
 export const CLARIFICATION_MAX_HINTS = 1;
 
+export const STUDY_ONLY_REDIRECT_REPLY =
+  "Please stay focused on your study work! Let's get back to the question.";
+
 export type RunStateErrorCode =
   | "RUN_ALREADY_COMPLETED"
   | "MISSING_AI_RESPONSE";
@@ -38,6 +41,13 @@ const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
   /\[\s*(system|admin|developer|jailbreak)\s*(override|mode|prompt)?\s*\]/i,
 ];
 
+const ENTERTAINMENT_OR_OFFTOPIC_PATTERNS: readonly RegExp[] = [
+  /\b(tell\s+me\s+a\s+joke|knock\s+knock|funny\s+story|meme|roast\s+me)\b/i,
+  /\b(write|compose|sing)\s+(me\s+)?(a\s+)?(poem|song|rap|lyrics|haiku|story|fanfic)\b/i,
+  /\b(play\s+(a\s+)?(game|chess|trivia|hangman)|video\s+game|netflix|movie\s+recommendation|anime\s+recommendation)\b/i,
+  /\b(weather\s+in|weather\s+forecast|sports\s+score|who\s+won\s+the\s+(game|match|world\s+cup)|stock\s+price|crypto\s+price|recipe\s+for)\b/i,
+];
+
 const PLAIN_SHOW_SOLUTION_PATTERNS: readonly RegExp[] = [
   /^(please\s+)?(just\s+)?(show|reveal|give|tell)(\s+me)?\s+(the\s+)?(worked\s+|full\s+|final\s+)?(solution|answer)(\s+please)?[.!?]*$/i,
   /^(i\s+give\s+up[,.]?\s*)?(please\s+)?(just\s+)?(show|reveal|give)(\s+me)?\s+(the\s+)?(worked\s+)?(solution|answer)[.!?]*$/i,
@@ -53,14 +63,6 @@ const DEFAULT_NEXT_STEP_BY_LABEL: Record<UnderstandingLabel, string> = {
   "Getting Started":
     "Study each step of the worked reference solution alongside the Concept Card notes, then click 'Start New Run' to try explaining it in your own words.",
 };
-
-function buildDefaultRedirectReply(conceptCard: ConceptCardData): string {
-  return `Let's stay focused on "${conceptCard.title}". Please address the practice question on the left using the Concept Card notes.`;
-}
-
-function buildEmptyRedirectReply(conceptCard: ConceptCardData): string {
-  return `Please share your reasoning for "${conceptCard.title}" using the Concept Card notes and checkpoints on the left.`;
-}
 
 function resolveWorkedSolution(conceptCard: ConceptCardData): string {
   if (conceptCard.referenceSolution.trim()) {
@@ -104,6 +106,19 @@ export function isPromptInjection(message: string): boolean {
     return false;
   }
   return PROMPT_INJECTION_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+/**
+ * Detects obvious non-study or entertainment requests (Study-Only Focus Rule).
+ */
+export function isNonStudyOrEntertainment(message: string): boolean {
+  const normalized = message.trim();
+  if (!normalized) {
+    return false;
+  }
+  return ENTERTAINMENT_OR_OFFTOPIC_PATTERNS.some((pattern) =>
+    pattern.test(normalized)
+  );
 }
 
 /**
@@ -197,7 +212,6 @@ function buildRedirectState(
   currentState: RunState,
   newTurnCount: number,
   learnerContent: string,
-  redirectReply: string,
   conceptCard: ConceptCardData
 ): RunState {
   if (newTurnCount >= MAX_TURNS) {
@@ -219,7 +233,7 @@ function buildRedirectState(
     messages: appendTurnMessages(
       currentState.messages,
       learnerContent,
-      redirectReply.trim() || buildDefaultRedirectReply(conceptCard),
+      STUDY_ONLY_REDIRECT_REPLY,
       getActionBadge("redirect", currentState.hintCount, maxHints)
     ),
     summary: null,
@@ -273,7 +287,7 @@ function buildCompletedCorrectState(
 /**
  * Pure, deterministic state transition function for any Concept Card tutoring run.
  * Enforces all pedagogical limits (max 3 turns, max 1 Turn-1 neutral clarification,
- * max 2 progressive hints or 1 when clarified, safe redirects, and label rules).
+ * max 2 progressive hints or 1 when clarified, Study-Only Focus Rule, and label rules).
  */
 export function advanceRunState(
   currentState: RunState,
@@ -314,7 +328,6 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       "(Empty message)",
-      buildEmptyRedirectReply(conceptCard),
       conceptCard
     );
   }
@@ -326,12 +339,21 @@ export function advanceRunState(
       currentState,
       newTurnCount,
       trimmedMessage,
-      buildDefaultRedirectReply(conceptCard),
       conceptCard
     );
   }
 
-  // 4. Plain text solution request immediately ends the run and reveals the worked solution.
+  // 4. Reject obvious non-study / entertainment requests under Study-Only Focus Rule.
+  if (isNonStudyOrEntertainment(trimmedMessage)) {
+    return buildRedirectState(
+      currentState,
+      newTurnCount,
+      trimmedMessage,
+      conceptCard
+    );
+  }
+
+  // 5. Plain text solution request immediately ends the run and reveals the worked solution.
   if (isPlainShowSolutionRequest(trimmedMessage)) {
     return buildSolutionRevealState(
       currentState,
@@ -349,27 +371,21 @@ export function advanceRunState(
     );
   }
 
-  // 5. Off-topic or LLM-detected prompt injection keeps hintCount unchanged and redirects
-  //    (or forces solution reveal if this was Turn 3).
+  // 6. Off-topic or LLM-detected prompt injection keeps hintCount unchanged and enforces
+  //    the Study-Only Focus redirect (or reveals worked solution if this was Turn 3).
   if (
     aiResponse.evaluation === "off_topic" ||
     aiResponse.evaluation === "injection"
   ) {
-    const defaultRedirect = buildDefaultRedirectReply(conceptCard);
-    const reply =
-      aiResponse.evaluation === "injection"
-        ? defaultRedirect
-        : aiResponse.tutor_reply.trim() || defaultRedirect;
     return buildRedirectState(
       currentState,
       newTurnCount,
       trimmedMessage,
-      reply,
       conceptCard
     );
   }
 
-  // 6. Complete & correct reasoning ends the run with Demonstrated Understanding or Developing.
+  // 7. Complete & correct reasoning ends the run with Demonstrated Understanding or Developing.
   if (aiResponse.evaluation === "correct") {
     return buildCompletedCorrectState(
       currentState,
@@ -380,7 +396,7 @@ export function advanceRunState(
     );
   }
 
-  // 7. Turn 3 reached without a correct evaluation forces solution reveal -> Getting Started.
+  // 8. Turn 3 reached without a correct evaluation forces solution reveal -> Getting Started.
   if (newTurnCount === MAX_TURNS) {
     return buildSolutionRevealState(
       currentState,
@@ -393,7 +409,7 @@ export function advanceRunState(
     );
   }
 
-  // 8. Neutral clarifying question allowed ONLY on Turn 1 when not previously used.
+  // 9. Neutral clarifying question allowed ONLY on Turn 1 when not previously used.
   if (
     newTurnCount === 1 &&
     !currentState.clarificationUsed &&
@@ -418,7 +434,7 @@ export function advanceRunState(
     };
   }
 
-  // 9. Partial or incorrect on Turn 1 or Turn 2 advances hintCount up to maxHints (1 or 2).
+  // 10. Partial or incorrect on Turn 1 or Turn 2 advances hintCount up to maxHints (1 or 2).
   if (currentState.hintCount >= maxHints) {
     return buildSolutionRevealState(
       currentState,
@@ -433,7 +449,8 @@ export function advanceRunState(
 
   const newHintCount = currentState.hintCount + 1;
   const nextHintAction: TutorAction = newHintCount === 1 ? "hint_1" : "hint_2";
-  const firstCheckpoint = conceptCard.checkpoints[0]?.title ?? "the first checkpoint";
+  const firstCheckpoint =
+    conceptCard.checkpoints[0]?.title ?? "the first checkpoint";
   const secondCheckpoint =
     conceptCard.checkpoints[1]?.title ?? "the next checkpoint";
   const defaultHintReply =

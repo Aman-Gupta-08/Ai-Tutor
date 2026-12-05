@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BinarySearchArrayVisualizer } from "@/components/BinarySearchArrayVisualizer";
+import { VisualStepCanvas } from "@/components/VisualStagePane";
 import type {
   ConceptCardData,
   RunSummary,
@@ -10,7 +10,7 @@ import type {
 
 interface SummaryCardProps {
   summary: RunSummary;
-  conceptCard: ConceptCardData;
+  activeTopic: ConceptCardData;
   turnCount: number;
   hintCount: number;
   onReset: () => void;
@@ -33,7 +33,7 @@ const LABEL_ACCENT_STYLES: Record<UnderstandingLabel, string> = {
 
 export function SummaryCard({
   summary,
-  conceptCard,
+  activeTopic,
   turnCount,
   hintCount,
   onReset,
@@ -42,16 +42,16 @@ export function SummaryCard({
   const [walkthroughStep, setWalkthroughStep] = useState(0);
   const [copied, setCopied] = useState(false);
 
+  const visualSteps = activeTopic.visualSteps ?? [];
   const hasIterationTable =
-    Boolean(conceptCard.array) &&
-    Boolean(conceptCard.referenceIterations) &&
-    (conceptCard.referenceIterations?.length ?? 0) > 0;
-
+    Boolean(activeTopic.referenceIterations) &&
+    (activeTopic.referenceIterations?.length ?? 0) > 0;
   const isDemonstrated = summary.label === "Demonstrated Understanding";
 
   async function handleCopySummary() {
     const lines = [
-      `Topic: ${conceptCard.title}`,
+      `Subject: ${activeTopic.subject ?? "Custom Notes"}`,
+      `Topic: ${activeTopic.title}`,
       `Understanding Label: ${summary.label}`,
       `Turns Used: ${turnCount} / 3 | Hints Used: ${hintCount}`,
       "",
@@ -61,7 +61,10 @@ export function SummaryCard({
     ];
 
     if (summary.workedSolutionRevealed) {
-      lines.push("", `Worked Reference Solution:\n${conceptCard.referenceSolution}`);
+      lines.push(
+        "",
+        `Worked Reference Solution:\n${activeTopic.referenceSolution}`
+      );
     }
 
     try {
@@ -78,7 +81,7 @@ export function SummaryCard({
       aria-labelledby="understanding-summary-heading"
       className={`animate-celebrate mt-5 rounded-2xl border p-5 shadow-sm ${LABEL_ACCENT_STYLES[summary.label]}`}
     >
-      {/* Header + Celebration Banner */}
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
@@ -100,7 +103,7 @@ export function SummaryCard({
         </span>
       </div>
 
-      {/* Interactive Tab Toggle */}
+      {/* Tab Toggle */}
       <div
         role="tablist"
         aria-label="Summary view tabs"
@@ -130,7 +133,7 @@ export function SummaryCard({
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          Interactive Iteration Walkthrough
+          Visual Step Walkthrough
         </button>
       </div>
 
@@ -169,7 +172,7 @@ export function SummaryCard({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 font-mono text-slate-800">
-                        {conceptCard.referenceIterations?.map((step) => (
+                        {activeTopic.referenceIterations?.map((step) => (
                           <tr key={step.iteration}>
                             <td className="py-2 pr-3 font-semibold">
                               {step.iteration}
@@ -194,20 +197,20 @@ export function SummaryCard({
                     </span>{" "}
                     <code className="font-mono">mid</code> sequence{" "}
                     <code className="font-mono">
-                      {(conceptCard.midSequence ?? []).join(", ")}
+                      {(activeTopic.midSequence ?? []).join(", ")}
                     </code>{" "}
                     · Target found at index{" "}
-                    <code className="font-mono">{conceptCard.finalIndex}</code>{" "}
+                    <code className="font-mono">{activeTopic.finalIndex}</code>{" "}
                     ·{" "}
                     <code className="font-mono">
-                      {conceptCard.middleElementsInspected}
+                      {activeTopic.middleElementsInspected}
                     </code>{" "}
                     middle elements inspected.
                   </p>
                 </>
               ) : (
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                  {conceptCard.referenceSolution}
+                  {activeTopic.referenceSolution}
                 </p>
               )}
             </div>
@@ -223,46 +226,12 @@ export function SummaryCard({
           </div>
         </div>
       ) : (
-        <div className="mt-4 space-y-4">
-          {hasIterationTable &&
-          conceptCard.array &&
-          conceptCard.referenceIterations ? (
-            <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-4 space-y-3 rounded-xl border border-slate-200/80 bg-white p-4">
+          {visualSteps.length > 0 ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  Binary Search Visual Walkthrough
-                </h4>
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <span className="rounded bg-blue-600 px-1.5 py-0.5 font-bold text-white">
-                    low
-                  </span>
-                  <span className="rounded bg-amber-500 px-1.5 py-0.5 font-bold text-white">
-                    mid
-                  </span>
-                  <span className="rounded bg-purple-600 px-1.5 py-0.5 font-bold text-white">
-                    high
-                  </span>
-                </div>
-              </div>
-
-              <BinarySearchArrayVisualizer
-                array={conceptCard.array}
-                activeStep={
-                  conceptCard.referenceIterations[walkthroughStep] ??
-                  conceptCard.referenceIterations[0]
-                }
-                showTraceControls
-                stepIndex={walkthroughStep}
-                totalSteps={conceptCard.referenceIterations.length}
-                onStepChange={setWalkthroughStep}
-              />
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  Checkpoint Walkthrough ({walkthroughStep + 1} of{" "}
-                  {conceptCard.checkpoints.length})
+                  Step {walkthroughStep + 1} of {visualSteps.length}
                 </h4>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -277,12 +246,10 @@ export function SummaryCard({
                   </button>
                   <button
                     type="button"
-                    disabled={
-                      walkthroughStep >= conceptCard.checkpoints.length - 1
-                    }
+                    disabled={walkthroughStep >= visualSteps.length - 1}
                     onClick={() =>
                       setWalkthroughStep((prev) =>
-                        Math.min(conceptCard.checkpoints.length - 1, prev + 1)
+                        Math.min(visualSteps.length - 1, prev + 1)
                       )
                     }
                     className="cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -292,27 +259,17 @@ export function SummaryCard({
                 </div>
               </div>
 
-              {conceptCard.checkpoints[walkthroughStep] && (
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5">
-                  <p className="text-sm font-bold text-slate-900">
-                    {walkthroughStep + 1}.{" "}
-                    {conceptCard.checkpoints[walkthroughStep].title}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                    {conceptCard.checkpoints[walkthroughStep].description}
-                  </p>
-                </div>
+              {visualSteps[walkthroughStep] && (
+                <VisualStepCanvas
+                  activeTopic={activeTopic}
+                  step={visualSteps[walkthroughStep]}
+                />
               )}
-
-              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Full Reference Solution
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
-                  {conceptCard.referenceSolution}
-                </p>
-              </div>
-            </div>
+            </>
+          ) : (
+            <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
+              {activeTopic.referenceSolution}
+            </p>
           )}
         </div>
       )}
