@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { VisualStepCanvas } from "@/components/VisualStagePane";
+import { VisualStepCanvas } from "@/components/VisualStepCanvas";
+import { WorkedTraceTable } from "@/components/WorkedTraceTable";
 import type {
   ConceptCardData,
   RunSummary,
   UnderstandingLabel,
 } from "@/lib/types";
 
-interface SummaryCardProps {
+export interface SummaryCardProps {
   summary: RunSummary;
   activeTopic: ConceptCardData;
   turnCount: number;
@@ -43,9 +44,11 @@ export function SummaryCard({
   const [copied, setCopied] = useState(false);
 
   const visualSteps = activeTopic.visualSteps ?? [];
-  const hasIterationTable =
-    Boolean(activeTopic.referenceIterations) &&
-    (activeTopic.referenceIterations?.length ?? 0) > 0;
+  const safeStepIndex = Math.min(
+    walkthroughStep,
+    Math.max(0, visualSteps.length - 1)
+  );
+  const iterations = activeTopic.referenceIterations;
   const isDemonstrated = summary.label === "Demonstrated Understanding";
 
   async function handleCopySummary() {
@@ -61,10 +64,7 @@ export function SummaryCard({
     ];
 
     if (summary.workedSolutionRevealed) {
-      lines.push(
-        "",
-        `Worked Reference Solution:\n${activeTopic.referenceSolution}`
-      );
+      lines.push("", `Worked Reference Solution:\n${activeTopic.referenceSolution}`);
     }
 
     try {
@@ -79,9 +79,8 @@ export function SummaryCard({
   return (
     <section
       aria-labelledby="understanding-summary-heading"
-      className={`animate-celebrate mt-5 rounded-2xl border p-4 shadow-sm md:p-6 ${LABEL_ACCENT_STYLES[summary.label]}`}
+      className={`animate-celebrate mt-5 min-w-0 rounded-2xl border p-4 shadow-sm md:p-6 ${LABEL_ACCENT_STYLES[summary.label]}`}
     >
-      {/* Header */}
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <p className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
@@ -103,7 +102,6 @@ export function SummaryCard({
         </span>
       </div>
 
-      {/* Adaptive Run Stats Strip */}
       <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <div className="rounded-xl border border-[#EAD5C8] bg-white/90 px-3.5 py-2.5">
           <p className="text-[11px] font-semibold tracking-wider text-[#6E5347] uppercase">
@@ -131,7 +129,6 @@ export function SummaryCard({
         </div>
       </div>
 
-      {/* Tab Toggle */}
       <div
         role="tablist"
         aria-label="Summary view tabs"
@@ -165,7 +162,6 @@ export function SummaryCard({
         </button>
       </div>
 
-      {/* Tab Content */}
       {activeTab === "assessment" ? (
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -194,59 +190,13 @@ export function SummaryCard({
                 Worked Reference Solution
               </h4>
 
-              {hasIterationTable ? (
-                <>
-                  <div className="mt-3 overflow-x-auto touch-pan-x pb-1">
-                    <table className="w-full min-w-[480px] border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#EAD5C8] text-[#6E5347]">
-                          <th className="py-2 pr-3 font-semibold">Iter</th>
-                          <th className="py-2 pr-3 font-semibold">low</th>
-                          <th className="py-2 pr-3 font-semibold">high</th>
-                          <th className="py-2 pr-3 font-semibold">mid</th>
-                          <th className="py-2 pr-3 font-semibold">
-                            array[mid]
-                          </th>
-                          <th className="py-2 font-semibold">Decision</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#F3E2D8] font-mono text-[#2C1B14]">
-                        {activeTopic.referenceIterations?.map((step) => (
-                          <tr key={step.iteration}>
-                            <td className="py-2 pr-3 font-semibold">
-                              {step.iteration}
-                            </td>
-                            <td className="py-2 pr-3">{step.low}</td>
-                            <td className="py-2 pr-3">{step.high}</td>
-                            <td className="py-2 pr-3 font-bold text-[#C85B32]">
-                              {step.mid}
-                            </td>
-                            <td className="py-2 pr-3">{step.value}</td>
-                            <td className="py-2 font-sans text-[#5B4236]">
-                              {step.decision}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="mt-3 text-xs text-[#6E5347]">
-                    <span className="font-semibold text-[#2C1B14]">
-                      Trace Summary:
-                    </span>{" "}
-                    <code className="font-mono">mid</code> sequence{" "}
-                    <code className="font-mono">
-                      {(activeTopic.midSequence ?? []).join(", ")}
-                    </code>{" "}
-                    · Target found at index{" "}
-                    <code className="font-mono">{activeTopic.finalIndex}</code>{" "}
-                    ·{" "}
-                    <code className="font-mono">
-                      {activeTopic.middleElementsInspected}
-                    </code>{" "}
-                    middle elements inspected.
-                  </p>
-                </>
+              {iterations && iterations.length > 0 ? (
+                <WorkedTraceTable
+                  iterations={iterations}
+                  midSequence={activeTopic.midSequence}
+                  finalIndex={activeTopic.finalIndex}
+                  middleElementsInspected={activeTopic.middleElementsInspected}
+                />
               ) : (
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#2C1B14]">
                   {activeTopic.referenceSolution}
@@ -261,12 +211,12 @@ export function SummaryCard({
             <>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
-                  Step {walkthroughStep + 1} of {visualSteps.length}
+                  Step {safeStepIndex + 1} of {visualSteps.length}
                 </h4>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
                   <button
                     type="button"
-                    disabled={walkthroughStep <= 0}
+                    disabled={safeStepIndex <= 0}
                     onClick={() =>
                       setWalkthroughStep((prev) => Math.max(0, prev - 1))
                     }
@@ -276,7 +226,7 @@ export function SummaryCard({
                   </button>
                   <button
                     type="button"
-                    disabled={walkthroughStep >= visualSteps.length - 1}
+                    disabled={safeStepIndex >= visualSteps.length - 1}
                     onClick={() =>
                       setWalkthroughStep((prev) =>
                         Math.min(visualSteps.length - 1, prev + 1)
@@ -289,10 +239,10 @@ export function SummaryCard({
                 </div>
               </div>
 
-              {visualSteps[walkthroughStep] && (
+              {visualSteps[safeStepIndex] && (
                 <VisualStepCanvas
                   activeTopic={activeTopic}
-                  step={visualSteps[walkthroughStep]}
+                  step={visualSteps[safeStepIndex]}
                 />
               )}
             </>
@@ -304,7 +254,6 @@ export function SummaryCard({
         </div>
       )}
 
-      {/* Action Buttons */}
       <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
         <button
           type="button"

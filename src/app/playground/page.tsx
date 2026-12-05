@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CustomTopicModal } from "@/components/CustomTopicModal";
 import {
   TUTOR_MODES,
   TutorChatPane,
@@ -9,12 +10,7 @@ import {
 } from "@/components/TutorChatPane";
 import { VisualStagePane } from "@/components/VisualStagePane";
 import { createInitialRunState } from "@/lib/stateMachine";
-import {
-  buildCustomSubjectCard,
-  DEFAULT_SUBJECT_CARD,
-  SUBJECT_DOMAINS,
-  SUBJECT_PRESETS,
-} from "@/lib/subjects";
+import { DEFAULT_SUBJECT_CARD, SUBJECT_PRESETS } from "@/lib/subjects";
 import type { ConceptCardData, RunState, SubjectDomain } from "@/lib/types";
 
 type SubjectFilter = "All" | Exclude<SubjectDomain, "Custom Notes">;
@@ -44,12 +40,6 @@ interface TutorApiFailure {
 
 type TutorApiResponse = TutorApiSuccess | TutorApiFailure;
 
-interface GenerateTopicApiResponse {
-  success: boolean;
-  data?: { studyTopic: ConceptCardData };
-  error?: { code?: string; message?: string };
-}
-
 export default function PlaygroundPage() {
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>("All");
   const [activeTopic, setActiveTopic] =
@@ -61,17 +51,8 @@ export default function PlaygroundPage() {
   const [draftMessage, setDraftMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
-  const [customSubject, setCustomSubject] =
-    useState<SubjectDomain>("Custom Notes");
-  const [customTitle, setCustomTitle] = useState("");
-  const [customInput, setCustomInput] = useState("");
-  const [manualQuestion, setManualQuestion] = useState("");
-  const [isGeneratingTopic, setIsGeneratingTopic] = useState(false);
-  const [customModalError, setCustomModalError] = useState<string | null>(null);
 
-  // Hydrate initial subject or custom topic from URL params / sessionStorage safely on client
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const openCustom = params.get("custom");
@@ -89,7 +70,7 @@ export default function PlaygroundPage() {
           }
         }
       } catch {
-        // Ignore malformed storage and open modal cleanly
+        // Ignore malformed storage and fall back to opening the modal cleanly
       }
       setIsCustomModalOpen(true);
       return;
@@ -119,6 +100,13 @@ export default function PlaygroundPage() {
     return SUBJECT_PRESETS.filter((preset) => preset.subject === subjectFilter);
   }, [subjectFilter]);
 
+  function applyNewTopic(topic: ConceptCardData) {
+    setActiveTopic(topic);
+    setRunState(createInitialRunState());
+    setDraftMessage("");
+    setErrorMessage(null);
+  }
+
   function handleSelectSubjectFilter(filter: SubjectFilter) {
     if (isTopicLocked) {
       return;
@@ -132,10 +120,7 @@ export default function PlaygroundPage() {
       matching.length > 0 &&
       !matching.some((preset) => preset.id === activeTopic.id)
     ) {
-      setActiveTopic(matching[0]);
-      setRunState(createInitialRunState());
-      setDraftMessage("");
-      setErrorMessage(null);
+      applyNewTopic(matching[0]);
     }
   }
 
@@ -144,13 +129,9 @@ export default function PlaygroundPage() {
       return;
     }
     const found = SUBJECT_PRESETS.find((preset) => preset.id === presetId);
-    if (!found) {
-      return;
+    if (found) {
+      applyNewTopic(found);
     }
-    setActiveTopic(found);
-    setRunState(createInitialRunState());
-    setDraftMessage("");
-    setErrorMessage(null);
   }
 
   async function submitTurn(triggerShowSolution: boolean) {
@@ -205,91 +186,19 @@ export default function PlaygroundPage() {
     setErrorMessage(null);
   }
 
-  async function handleGenerateCustomTopic() {
-    if (!customInput.trim()) {
-      setCustomModalError(
-        "Please paste study notes, a problem, equation, code snippet, or historical event."
-      );
-      return;
-    }
-
-    setIsGeneratingTopic(true);
-    setCustomModalError(null);
-
-    try {
-      const response = await fetch("/api/generate-topic", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subject: customSubject,
-          customInput: customTitle.trim()
-            ? `Topic: ${customTitle.trim()}\n\n${customInput.trim()}`
-            : customInput.trim(),
-        }),
-      });
-
-      const payload = (await response.json()) as GenerateTopicApiResponse;
-      if (!response.ok || !payload.success || !payload.data?.studyTopic) {
-        setCustomModalError(
-          payload.error?.message ||
-            "Could not generate a Study Card automatically. You can enter a practice question manually below."
-        );
-        return;
-      }
-
-      setActiveTopic(payload.data.studyTopic);
-      setRunState(createInitialRunState());
-      setDraftMessage("");
-      setErrorMessage(null);
-      setIsCustomModalOpen(false);
-    } catch {
-      setCustomModalError(
-        "Network error reaching /api/generate-topic. You can still apply notes manually below."
-      );
-    } finally {
-      setIsGeneratingTopic(false);
-    }
-  }
-
-  function handleApplyManualCustomTopic() {
-    if (!customInput.trim()) {
-      setCustomModalError("Please paste your study notes.");
-      return;
-    }
-    if (!manualQuestion.trim()) {
-      setCustomModalError(
-        "Please enter a practice question for manual mode, or click 'Generate Study Card & Visual Trace'."
-      );
-      return;
-    }
-
-    const card = buildCustomSubjectCard({
-      title: customTitle,
-      notes: customInput,
-      practiceQuestion: manualQuestion,
-      subject: customSubject,
-    });
-    setActiveTopic(card);
-    setRunState(createInitialRunState());
-    setDraftMessage("");
-    setErrorMessage(null);
-    setIsCustomModalOpen(false);
-  }
-
   const isCustomActive = !SUBJECT_PRESETS.some(
     (preset) => preset.id === activeTopic.id
   );
 
   return (
     <div className="min-h-screen bg-[#FDF2EC]">
-      {/* Top Navigation & Subject/Topic Bar */}
       <header className="border-b border-[#EAD5C8] bg-white">
         <div className="mx-auto max-w-7xl space-y-3 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Link
                 href="/"
-                className="inline-flex items-center rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-2.5 py-1.5 text-xs font-semibold text-[#2C1B14] transition hover:bg-[#F9E6DC]"
+                className="inline-flex min-h-12 items-center rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-3 py-1.5 text-xs font-semibold text-[#2C1B14] transition hover:bg-[#F9E6DC]"
               >
                 ← Home
               </Link>
@@ -313,18 +222,14 @@ export default function PlaygroundPage() {
               <button
                 type="button"
                 disabled={isTopicLocked}
-                onClick={() => {
-                  setCustomModalError(null);
-                  setIsCustomModalOpen(true);
-                }}
-                className="inline-flex cursor-pointer items-center rounded-xl bg-[#D96B43] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => setIsCustomModalOpen(true)}
+                className="inline-flex min-h-12 cursor-pointer items-center rounded-xl bg-[#D96B43] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 + Study Custom Problem / Notes
               </button>
             </div>
           </div>
 
-          {/* Subject Filter Pills + Preset Dropdown */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
             <div
               role="group"
@@ -339,7 +244,7 @@ export default function PlaygroundPage() {
                     type="button"
                     disabled={isTopicLocked}
                     onClick={() => handleSelectSubjectFilter(pill)}
-                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-55 ${
+                    className={`min-h-10 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-55 ${
                       active
                         ? "bg-[#2C1B14] text-white"
                         : "border border-[#EAD5C8] bg-[#FDF2EC] text-[#2C1B14] hover:bg-[#F9E6DC]"
@@ -351,10 +256,10 @@ export default function PlaygroundPage() {
               })}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <label
                 htmlFor="preset-topic-select"
-                className="text-xs font-semibold text-[#6E5347]"
+                className="shrink-0 text-xs font-semibold text-[#6E5347]"
               >
                 Preset:
               </label>
@@ -363,7 +268,7 @@ export default function PlaygroundPage() {
                 disabled={isTopicLocked}
                 value={isCustomActive ? "" : activeTopic.id}
                 onChange={(e) => handleSelectPresetId(e.target.value)}
-                className="max-w-xs rounded-xl border border-[#EAD5C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60"
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-[#EAD5C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60 sm:max-w-xs sm:flex-none"
               >
                 {isCustomActive && (
                   <option value="">Custom: {activeTopic.title}</option>
@@ -379,10 +284,9 @@ export default function PlaygroundPage() {
         </div>
       </header>
 
-      {/* Main 60/40 Split-Pane Workspace */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
+          <div className="min-w-0">
             <VisualStagePane
               activeTopic={activeTopic}
               isCompleted={runState.isCompleted}
@@ -390,7 +294,7 @@ export default function PlaygroundPage() {
               messages={runState.messages}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <TutorChatPane
               activeTopic={activeTopic}
               tutorMode={tutorMode}
@@ -409,149 +313,15 @@ export default function PlaygroundPage() {
         </div>
       </main>
 
-      {/* Custom Study Problem / Notes Generator Modal */}
-      {isCustomModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="custom-study-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2C1B14]/50 p-4 backdrop-blur-xs"
-        >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#EAD5C8] bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <h2
-                  id="custom-study-modal-title"
-                  className="text-lg font-bold text-[#2C1B14]"
-                >
-                  Study Custom Problem or Notes
-                </h2>
-                <p className="mt-1 text-xs text-[#6E5347]">
-                  Paste any equation, code snippet, chemical reaction,
-                  historical event, or lecture notes to build a Socratic Study
-                  Card and AlgoVision step trace.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCustomModalOpen(false)}
-                className="cursor-pointer rounded-lg px-2 py-1 text-sm font-semibold text-[#6E5347] hover:bg-[#FDF2EC]"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="custom-subject-select"
-                    className="block text-xs font-semibold text-[#2C1B14]"
-                  >
-                    Subject Domain
-                  </label>
-                  <select
-                    id="custom-subject-select"
-                    value={customSubject}
-                    onChange={(e) =>
-                      setCustomSubject(e.target.value as SubjectDomain)
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#EAD5C8] bg-white px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
-                  >
-                    {SUBJECT_DOMAINS.map((domain) => (
-                      <option key={domain} value={domain}>
-                        {domain}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="custom-topic-title"
-                    className="block text-xs font-semibold text-[#2C1B14]"
-                  >
-                    Topic Title (optional)
-                  </label>
-                  <input
-                    id="custom-topic-title"
-                    type="text"
-                    value={customTitle}
-                    onChange={(e) => setCustomTitle(e.target.value)}
-                    placeholder="e.g., Snell's Law or Merge Sort"
-                    className="mt-1 w-full rounded-xl border border-[#EAD5C8] px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="custom-study-input"
-                  className="block text-xs font-semibold text-[#2C1B14]"
-                >
-                  Problem, Equation, Code, or Pasted Lecture Notes *
-                </label>
-                <textarea
-                  id="custom-study-input"
-                  rows={6}
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Paste any study material or problem prompt here..."
-                  className="mt-1 w-full rounded-xl border border-[#EAD5C8] px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="custom-manual-question"
-                  className="block text-xs font-semibold text-[#2C1B14]"
-                >
-                  Manual Practice Question (only required if applying without
-                  AI generation)
-                </label>
-                <textarea
-                  id="custom-manual-question"
-                  rows={2}
-                  value={manualQuestion}
-                  onChange={(e) => setManualQuestion(e.target.value)}
-                  placeholder="Optional custom question when clicking 'Use Notes Directly'..."
-                  className="mt-1 w-full rounded-xl border border-[#EAD5C8] px-3 py-2 text-sm text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20"
-                />
-              </div>
-
-              {customModalError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
-                >
-                  {customModalError}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-                <button
-                  type="button"
-                  disabled={isGeneratingTopic}
-                  onClick={handleApplyManualCustomTopic}
-                  className="cursor-pointer rounded-xl border border-[#EAD5C8] bg-white px-4 py-2 text-xs font-semibold text-[#2C1B14] hover:bg-[#FDF2EC] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Use Notes Directly
-                </button>
-                <button
-                  type="button"
-                  disabled={isGeneratingTopic}
-                  onClick={() => void handleGenerateCustomTopic()}
-                  className="cursor-pointer rounded-xl bg-[#D96B43] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isGeneratingTopic
-                    ? "Generating Study Card..."
-                    : "Generate Study Card & Visual Trace"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <CustomTopicModal
+        isOpen={isCustomModalOpen}
+        onClose={() => setIsCustomModalOpen(false)}
+        onTopicCreated={(card) => {
+          applyNewTopic(card);
+          setIsCustomModalOpen(false);
+        }}
+        variant="warm"
+      />
     </div>
   );
 }

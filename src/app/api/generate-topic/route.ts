@@ -1,22 +1,30 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { Type, type Schema } from "@google/genai";
 import {
-  DEFAULT_GEMINI_MODEL,
-  isRateLimitError,
+  CHECKPOINTS_ARRAY_SCHEMA,
+  handleGeminiRouteError,
   jsonError,
+  jsonSuccess,
+  parseCheckpoints,
+  parseJsonBody,
+  parseStringArray,
+  parseStructuredJsonObject,
+  requireGeminiClient,
+  resolveSubjectDomain,
+  sanitizePromptTag,
 } from "@/lib/apiHelpers";
 import {
   isNonStudyOrEntertainment,
   isPromptInjection,
 } from "@/lib/stateMachine";
-import { SUBJECT_DOMAINS } from "@/lib/subjects";
 import type {
   ConceptCardData,
-  ConceptCheckpoint,
   SubjectDomain,
   VisualStep,
   VisualStepHighlights,
   VisualStepKind,
 } from "@/lib/types";
+
+export const maxDuration = 30;
 
 const MAX_CUSTOM_INPUT_LENGTH = 12000;
 
@@ -56,20 +64,7 @@ const GENERATED_STUDY_TOPIC_SCHEMA: Schema = {
       description:
         "One concrete, reasoning-focused practice question or trace problem for the learner to solve.",
     },
-    checkpoints: {
-      type: Type.ARRAY,
-      description:
-        "3 to 5 essential checkpoints that a complete learner explanation must cover.",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          id: { type: Type.STRING },
-          title: { type: Type.STRING },
-          description: { type: Type.STRING },
-        },
-        required: ["id", "title", "description"],
-      },
-    },
+    checkpoints: CHECKPOINTS_ARRAY_SCHEMA,
     referenceSolution: {
       type: Type.STRING,
       description:
@@ -132,16 +127,6 @@ const GENERATED_STUDY_TOPIC_SCHEMA: Schema = {
   ],
 };
 
-function resolveSubject(rawSubject: unknown): SubjectDomain {
-  if (
-    typeof rawSubject === "string" &&
-    SUBJECT_DOMAINS.includes(rawSubject as SubjectDomain)
-  ) {
-    return rawSubject as SubjectDomain;
-  }
-  return "Custom Notes";
-}
-
 function defaultStepKindForSubject(subject: SubjectDomain): VisualStepKind {
   switch (subject) {
     case "Mathematics":
@@ -167,7 +152,7 @@ function buildSystemInstruction(subject: SubjectDomain): string {
 }
 
 function buildUserPrompt(subject: SubjectDomain, customInput: string): string {
-  const sanitized = customInput.replace(/<\/?custom_study_input>/gi, "");
+  const sanitized = sanitizePromptTag(customInput, "custom_study_input");
   return [
     `Target Subject Domain: ${subject}`,
     "Generate a complete Study Card and 3-5 AlgoVision-style visualSteps from the study input below:",
@@ -284,11 +269,10 @@ function parseGeneratedStudyTopic(
   rawText: string | undefined,
   subject: SubjectDomain
 ): ConceptCardData {
-  if (!rawText || !rawText.trim()) {
-    throw new Error("Empty structured response from Gemini.");
-  }
-
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  const parsed = parseStructuredJsonObject(
+    rawText,
+    "Empty structured response from Gemini."
+  );
   const title =
     typeof parsed.title === "string" && parsed.title.trim()
       ? parsed.title.trim()
@@ -298,38 +282,14 @@ function parseGeneratedStudyTopic(
       ? parsed.subtitle.trim()
       : "Explain the concept clearly using the study notes and step trace.";
 
-  const learningNotes = Array.isArray(parsed.learningNotes)
-    ? parsed.learningNotes
-        .filter((n): n is string => typeof n === "string")
-        .map((n) => n.trim())
-        .filter(Boolean)
-    : [];
+  const learningNotes = parseStringArray(parsed.learningNotes);
 
   const practiceQuestion =
     typeof parsed.practiceQuestion === "string"
       ? parsed.practiceQuestion.trim()
       : "";
 
-  const checkpoints: ConceptCheckpoint[] = Array.isArray(parsed.checkpoints)
-    ? parsed.checkpoints
-        .filter(
-          (cp): cp is Record<string, unknown> =>
-            Boolean(cp && typeof cp === "object")
-        )
-        .map((cp, idx) => ({
-          id:
-            typeof cp.id === "string" && cp.id.trim()
-              ? cp.id.trim()
-              : `checkpoint_${idx + 1}`,
-          title:
-            typeof cp.title === "string" && cp.title.trim()
-              ? cp.title.trim()
-              : `Checkpoint ${idx + 1}`,
-          description:
-            typeof cp.description === "string" ? cp.description.trim() : "",
-        }))
-        .filter((cp) => cp.description.length > 0)
-    : [];
+  const checkpoints = parseCheckpoints(parsed.checkpoints);
 
   const referenceSolution =
     typeof parsed.referenceSolution === "string"
@@ -341,7 +301,7 @@ function parseGeneratedStudyTopic(
   if (
     learningNotes.length === 0 ||
     !practiceQuestion ||
-    checkpoints.length === 0 ||
+    !checkpoints ||
     !referenceSolution
   ) {
     throw new Error("Generated StudyTopic is missing required fields.");
@@ -367,12 +327,11 @@ function parseGeneratedStudyTopic(
 }
 
 export async function POST(request: Request): Promise<Response> {
-  let body: GenerateTopicRequestBody;
-  try {
-    body = (await request.json()) as GenerateTopicRequestBody;
-  } catch {
-    return jsonError(400, "INVALID_JSON", "Request body must be valid JSON.");
+  const parsedBody = await parseJsonBody<GenerateTopicRequestBody>(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
   }
+  const body = parsedBody.data;
 
   if (
     typeof body.customInput !== "string" ||
@@ -402,22 +361,18 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const subject = resolveSubject(body.subject);
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return jsonError(
-      503,
-      "GENERATE_TOPIC_UNAVAILABLE",
-      "Topic generator fallback: GEMINI_API_KEY is not configured on the server. Add it to .env.local or use a built-in preset / manual notes mode."
-    );
+  const subject = resolveSubjectDomain(body.subject);
+  const gemini = requireGeminiClient(
+    "GENERATE_TOPIC_UNAVAILABLE",
+    "Topic generator fallback: GEMINI_API_KEY is not configured on the server. Add it to .env.local or use a built-in preset / manual notes mode."
+  );
+  if (!gemini.ok) {
+    return gemini.response;
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-
-    const result = await ai.models.generateContent({
-      model,
+    const result = await gemini.ai.models.generateContent({
+      model: gemini.model,
       contents: buildUserPrompt(subject, customInput),
       config: {
         systemInstruction: buildSystemInstruction(subject),
@@ -428,26 +383,16 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     const studyTopic = parseGeneratedStudyTopic(result.text, subject);
-    return Response.json(
-      {
-        success: true,
-        data: { studyTopic },
-      },
-      { status: 200 }
-    );
+    return jsonSuccess({ studyTopic });
   } catch (error) {
-    if (isRateLimitError(error)) {
-      return jsonError(
-        429,
-        "GENERATE_TOPIC_RATE_LIMITED",
-        "Topic generator fallback (Rate Limit): Gemini free-tier quota reached. Please wait a moment and try again, or use a built-in subject preset."
-      );
-    }
-
-    return jsonError(
-      502,
-      "GENERATE_TOPIC_ERROR",
-      "Topic generator fallback (Temporary Error): Could not generate your Study Card right now. Please try again shortly."
-    );
+    return handleGeminiRouteError(error, {
+      routeLabel: "api/generate-topic",
+      rateLimitCode: "GENERATE_TOPIC_RATE_LIMITED",
+      rateLimitMessage:
+        "Topic generator fallback (Rate Limit): Gemini free-tier quota reached. Please wait a moment and try again, or use a built-in subject preset.",
+      fallbackCode: "GENERATE_TOPIC_ERROR",
+      fallbackMessage:
+        "Topic generator fallback (Temporary Error): Could not generate your Study Card right now. Please try again shortly.",
+    });
   }
 }

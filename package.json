@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "lint": "next typegen && tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "node --import \"data:text/javascript,import { registerHooks } from 'node:module'; import { existsSync } from 'node:fs'; import { fileURLToPath, pathToFileURL } from 'node:url'; import path from 'node:path'; const srcRoot = path.resolve(process.cwd(), 'src'); registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('@/')) { const p = path.join(srcRoot, specifier.slice(2) + '.ts'); if (existsSync(p)) return nextResolve(pathToFileURL(p).href, context); } if ((specifier.startsWith('./') || specifier.startsWith('../')) && !specifier.endsWith('.ts') && !specifier.endsWith('.js') && context.parentURL) { const c = new URL(specifier + '.ts', context.parentURL); if (existsSync(fileURLToPath(c))) return nextResolve(specifier + '.ts', context); } return nextResolve(specifier, context); } });\" --test tests/stateMachine.test.ts"
   },

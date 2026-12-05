@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  parseJsonBody,
+  parseStructuredJsonObject,
+} from "../src/lib/apiHelpers";
+import {
   BINARY_SEARCH_ARRAY,
   BINARY_SEARCH_TARGET,
   FINAL_INDEX,
@@ -343,4 +347,64 @@ test("Universal Study Mode: presets enforce identical 3-turn/2-hint rules and re
   assert.equal(h2.hintCount, 1);
   assert.equal(h2.isCompleted, true);
   assert.equal(h2.summary?.label, "Developing");
+});
+
+test("Edge cases: premature reveal_solution override blocked & Turn-3 redirect completes safely", () => {
+  const s0 = createInitialRunState();
+
+  // Even if LLM suggests reveal_solution on Turn 1 for a partial answer, app code enforces Hint 1
+  const s1 = advanceRunState(
+    s0,
+    "low = 0, high = 8",
+    false,
+    makeAiResponse({
+      evaluation: "partial",
+      suggested_action: "reveal_solution",
+      tutor_reply: "Here is Hint 1 focusing on the midpoint calculation.",
+    })
+  );
+  assert.equal(s1.isCompleted, false);
+  assert.equal(s1.turnCount, 1);
+  assert.equal(s1.hintCount, 1);
+  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 2");
+
+  // Turn 2 empty message -> redirect without spending a hint
+  const s2 = advanceRunState(s1, "   ", false);
+  assert.equal(s2.isCompleted, false);
+  assert.equal(s2.turnCount, 2);
+  assert.equal(s2.hintCount, 1);
+  assert.equal(s2.messages[3].actionBadge, "Redirect");
+
+  // Turn 3 off-topic -> auto-completes with worked solution revealed -> Getting Started
+  const s3 = advanceRunState(s2, "tell me a joke", false);
+  assert.equal(s3.isCompleted, true);
+  assert.equal(s3.turnCount, 3);
+  assert.equal(s3.hintCount, 1);
+  assert.equal(s3.summary?.label, "Getting Started");
+  assert.equal(s3.summary?.workedSolutionRevealed, true);
+});
+
+test("API JSON helpers reject null, arrays, primitives, and empty payloads safely", async () => {
+  for (const rawBody of ["null", "[]", '"hello"', "123", "{bad-json"]) {
+    const req = new Request("http://localhost/api/tutor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: rawBody,
+    });
+    const parsed = await parseJsonBody<Record<string, unknown>>(req);
+    assert.equal(parsed.ok, false);
+    if (!parsed.ok) {
+      assert.equal(parsed.response.status, 400);
+    }
+  }
+
+  assert.throws(
+    () => parseStructuredJsonObject("null", "Empty"),
+    /not an object/i
+  );
+  assert.throws(
+    () => parseStructuredJsonObject("[]", "Empty"),
+    /not an object/i
+  );
+  assert.throws(() => parseStructuredJsonObject("   ", "Empty"), /Empty/);
 });

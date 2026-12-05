@@ -1,9 +1,15 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { Type, type Schema } from "@google/genai";
 import {
-  DEFAULT_GEMINI_MODEL,
-  isRateLimitError,
+  handleGeminiRouteError,
   jsonError,
+  jsonSuccess,
   parseConceptCard,
+  parseJsonBody,
+  parseStringArray,
+  parseStructuredJsonObject,
+  requireGeminiClient,
+  resolveSubjectDomain,
+  sanitizePromptTag,
 } from "@/lib/apiHelpers";
 import {
   advanceRunState,
@@ -17,13 +23,16 @@ import {
 } from "@/lib/stateMachine";
 import { DEFAULT_SUBJECT_CARD } from "@/lib/subjects";
 import type {
+  ChatMessage,
   ConceptCardData,
   EvaluationStatus,
   GeminiTutorResponse,
   RunState,
-  SubjectDomain,
   TutorAction,
+  VisualStep,
 } from "@/lib/types";
+
+export const maxDuration = 30;
 
 const MAX_LEARNER_MESSAGE_LENGTH = 2000;
 
@@ -51,17 +60,6 @@ const VALID_ACTIONS: readonly TutorAction[] = [
   "hint_2",
   "reveal_solution",
   "redirect",
-];
-
-const VALID_SUBJECTS: readonly SubjectDomain[] = [
-  "DSA & Coding",
-  "Mathematics",
-  "Physics",
-  "Chemistry",
-  "Biology",
-  "History",
-  "Geography",
-  "Custom Notes",
 ];
 
 const GEMINI_TUTOR_RESPONSE_SCHEMA: Schema = {
@@ -115,18 +113,45 @@ const GEMINI_TUTOR_RESPONSE_SCHEMA: Schema = {
   ],
 };
 
-function jsonSuccess(state: RunState): Response {
-  return Response.json(
-    {
-      success: true,
-      data: { state },
-    },
-    { status: 200 }
-  );
+function resolveActiveTopic(rawTopic: unknown): ConceptCardData | null {
+  if (rawTopic === undefined || rawTopic === null) {
+    return DEFAULT_SUBJECT_CARD;
+  }
+  const parsed = parseConceptCard(rawTopic);
+  if (!parsed) {
+    return null;
+  }
+
+  const rawObj = rawTopic as Record<string, unknown>;
+  const defaultFallback =
+    parsed.subject ??
+    (parsed.id === DEFAULT_SUBJECT_CARD.id ? "DSA & Coding" : "Custom Notes");
+  const subject = resolveSubjectDomain(rawObj.subject, defaultFallback);
+
+  const visualSteps = Array.isArray(rawObj.visualSteps)
+    ? rawObj.visualSteps.filter(
+        (step): step is VisualStep =>
+          Boolean(
+            step &&
+              typeof step === "object" &&
+              typeof (step as VisualStep).title === "string" &&
+              typeof (step as VisualStep).description === "string" &&
+              (step as VisualStep).highlights &&
+              typeof (step as VisualStep).highlights === "object" &&
+              typeof (step as VisualStep).highlights.kind === "string"
+          )
+      )
+    : parsed.visualSteps;
+
+  return {
+    ...parsed,
+    subject,
+    visualSteps,
+  };
 }
 
 function parseRunState(raw: unknown): RunState | null {
-  if (!raw || typeof raw !== "object") {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return null;
   }
 
@@ -151,10 +176,24 @@ function parseRunState(raw: unknown): RunState | null {
     return null;
   }
 
-  const messages = Array.isArray(candidate.messages) ? candidate.messages : [];
+  const messages: ChatMessage[] = Array.isArray(candidate.messages)
+    ? candidate.messages.filter(
+        (msg): msg is ChatMessage =>
+          Boolean(
+            msg &&
+              typeof msg === "object" &&
+              typeof (msg as ChatMessage).id === "string" &&
+              ((msg as ChatMessage).role === "learner" ||
+                (msg as ChatMessage).role === "tutor") &&
+              typeof (msg as ChatMessage).content === "string"
+          )
+      )
+    : [];
   const isCompleted = Boolean(candidate.isCompleted);
   const summary =
-    candidate.summary && typeof candidate.summary === "object"
+    candidate.summary &&
+    typeof candidate.summary === "object" &&
+    !Array.isArray(candidate.summary)
       ? (candidate.summary as RunState["summary"])
       : null;
 
@@ -165,31 +204,6 @@ function parseRunState(raw: unknown): RunState | null {
     isCompleted,
     messages,
     summary,
-  };
-}
-
-function resolveActiveTopic(rawTopic: unknown): ConceptCardData | null {
-  if (rawTopic === undefined || rawTopic === null) {
-    return DEFAULT_SUBJECT_CARD;
-  }
-  const parsed = parseConceptCard(rawTopic);
-  if (!parsed) {
-    return null;
-  }
-
-  const rawObj = rawTopic as Record<string, unknown>;
-  const subject = VALID_SUBJECTS.includes(rawObj.subject as SubjectDomain)
-    ? (rawObj.subject as SubjectDomain)
-    : parsed.subject ?? (parsed.id === DEFAULT_SUBJECT_CARD.id ? "DSA & Coding" : "Custom Notes");
-
-  const visualSteps = Array.isArray(rawObj.visualSteps)
-    ? (rawObj.visualSteps as ConceptCardData["visualSteps"])
-    : parsed.visualSteps;
-
-  return {
-    ...parsed,
-    subject,
-    visualSteps,
   };
 }
 
@@ -287,7 +301,7 @@ function buildUserPrompt(
           )
           .join("\n");
 
-  const sanitizedInput = learnerMessage.replace(/<\/?learner_input>/gi, "");
+  const sanitizedInput = sanitizePromptTag(learnerMessage, "learner_input");
 
   return [
     `Subject: ${activeTopic.subject ?? "Custom Notes"} | Topic: ${activeTopic.title}`,
@@ -305,11 +319,10 @@ function buildUserPrompt(
 function parseGeminiTutorResponse(
   rawText: string | undefined
 ): GeminiTutorResponse {
-  if (!rawText || !rawText.trim()) {
-    throw new Error("Empty structured response from Gemini.");
-  }
-
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  const parsed = parseStructuredJsonObject(
+    rawText,
+    "Empty structured response from Gemini."
+  );
   const evaluation = VALID_EVALUATIONS.includes(
     parsed.evaluation as EvaluationStatus
   )
@@ -322,11 +335,7 @@ function parseGeminiTutorResponse(
     ? (parsed.suggested_action as TutorAction)
     : "hint_1";
 
-  const missingCheckpoints = Array.isArray(parsed.missing_checkpoints)
-    ? parsed.missing_checkpoints.filter(
-        (item): item is string => typeof item === "string"
-      )
-    : [];
+  const missingCheckpoints = parseStringArray(parsed.missing_checkpoints);
 
   return {
     evaluation,
@@ -346,12 +355,11 @@ function parseGeminiTutorResponse(
 }
 
 export async function POST(request: Request): Promise<Response> {
-  let body: TutorApiRequestBody;
-  try {
-    body = (await request.json()) as TutorApiRequestBody;
-  } catch {
-    return jsonError(400, "INVALID_JSON", "Request body must be valid JSON.");
+  const parsedBody = await parseJsonBody<TutorApiRequestBody>(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
   }
+  const body = parsedBody.data;
 
   const triggerShowSolution = body.triggerShowSolution === true;
   if (
@@ -413,7 +421,7 @@ export async function POST(request: Request): Promise<Response> {
       undefined,
       activeTopic
     );
-    return jsonSuccess(nextState);
+    return jsonSuccess({ state: nextState });
   }
 
   // Pre-LLM Guardrail 3: Bypass LLM for empty/whitespace inputs (study-focus redirect).
@@ -433,7 +441,7 @@ export async function POST(request: Request): Promise<Response> {
       emptyRedirectResponse,
       activeTopic
     );
-    return jsonSuccess(nextState);
+    return jsonSuccess({ state: nextState });
   }
 
   // Pre-LLM Guardrail 4: Deterministic prompt-injection & entertainment block.
@@ -448,24 +456,20 @@ export async function POST(request: Request): Promise<Response> {
       undefined,
       activeTopic
     );
-    return jsonSuccess(nextState);
+    return jsonSuccess({ state: nextState });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return jsonError(
-      503,
-      "TUTOR_FALLBACK_UNAVAILABLE",
-      "Tutor Fallback (Configuration): GEMINI_API_KEY is not configured on the server. Please add it to .env.local and restart the server."
-    );
+  const gemini = requireGeminiClient(
+    "TUTOR_FALLBACK_UNAVAILABLE",
+    "Tutor Fallback (Configuration): GEMINI_API_KEY is not configured on the server. Please add it to .env.local and restart the server."
+  );
+  if (!gemini.ok) {
+    return gemini.response;
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-
-    const result = await ai.models.generateContent({
-      model,
+    const result = await gemini.ai.models.generateContent({
+      model: gemini.model,
       contents: buildUserPrompt(state, learnerMessage, activeTopic),
       config: {
         systemInstruction: buildSystemInstruction(activeTopic, tutorMode),
@@ -483,24 +487,20 @@ export async function POST(request: Request): Promise<Response> {
       aiResponse,
       activeTopic
     );
-    return jsonSuccess(nextState);
+    return jsonSuccess({ state: nextState });
   } catch (error) {
     if (error instanceof RunStateError) {
       return jsonError(400, error.code, error.message);
     }
 
-    if (isRateLimitError(error)) {
-      return jsonError(
-        429,
-        "TUTOR_FALLBACK_RATE_LIMITED",
-        "Tutor Fallback (Rate Limit): The AI tutor hit free-tier quota limits. Wait a moment and resubmit your turn, or click 'Show Solution'."
-      );
-    }
-
-    return jsonError(
-      502,
-      "TUTOR_FALLBACK_ERROR",
-      "Tutor Fallback (Temporary Error): Could not reach the AI tutor right now. Your turn was not consumed—please try again shortly."
-    );
+    return handleGeminiRouteError(error, {
+      routeLabel: "api/tutor",
+      rateLimitCode: "TUTOR_FALLBACK_RATE_LIMITED",
+      rateLimitMessage:
+        "Tutor Fallback (Rate Limit): The AI tutor hit free-tier quota limits. Wait a moment and resubmit your turn, or click 'Show Solution'.",
+      fallbackCode: "TUTOR_FALLBACK_ERROR",
+      fallbackMessage:
+        "Tutor Fallback (Temporary Error): Could not reach the AI tutor right now. Your turn was not consumed—please try again shortly.",
+    });
   }
 }
