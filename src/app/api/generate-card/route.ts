@@ -1,10 +1,18 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { Type, type Schema } from "@google/genai";
 import {
-  DEFAULT_GEMINI_MODEL,
-  isRateLimitError,
+  CHECKPOINTS_ARRAY_SCHEMA,
+  handleGeminiRouteError,
   jsonError,
+  jsonSuccess,
+  parseCheckpoints,
+  parseJsonBody,
+  parseStringArray,
+  requireGeminiClient,
+  sanitizePromptTag,
 } from "@/lib/apiHelpers";
-import type { ConceptCardData, ConceptCheckpoint } from "@/lib/types";
+import type { ConceptCardData } from "@/lib/types";
+
+export const maxDuration = 30;
 
 const MAX_NOTES_LENGTH = 12000;
 const MAX_TITLE_LENGTH = 160;
@@ -40,20 +48,7 @@ const GENERATED_CARD_SCHEMA: Schema = {
       description:
         "One focused scenario or reasoning question answerable strictly from the study notes.",
     },
-    checkpoints: {
-      type: Type.ARRAY,
-      description:
-        "3 to 5 essential checkpoints that a complete learner explanation must cover.",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          id: { type: Type.STRING },
-          title: { type: Type.STRING },
-          description: { type: Type.STRING },
-        },
-        required: ["id", "title", "description"],
-      },
-    },
+    checkpoints: CHECKPOINTS_ARRAY_SCHEMA,
     referenceSolution: {
       type: Type.STRING,
       description:
@@ -86,8 +81,8 @@ function buildGenerateCardPrompt(
   title: string,
   practiceQuestion: string
 ): string {
-  const safeNotes = notes.replace(/<\/?study_notes>/gi, "");
-  const safeQuestion = practiceQuestion.replace(/<\/?custom_question>/gi, "");
+  const safeNotes = sanitizePromptTag(notes, "study_notes");
+  const safeQuestion = sanitizePromptTag(practiceQuestion, "custom_question");
 
   return [
     title ? `Preferred Topic Title: ${title}` : "Preferred Topic Title: (auto-detect from notes)",
@@ -120,38 +115,14 @@ function parseGeneratedCard(
     (typeof parsed.subtitle === "string" && parsed.subtitle.trim()) ||
     "Explain the concept clearly using your study notes and checkpoints.";
 
-  const learningNotes = Array.isArray(parsed.learningNotes)
-    ? parsed.learningNotes
-        .filter((n): n is string => typeof n === "string")
-        .map((n) => n.trim())
-        .filter(Boolean)
-    : [];
+  const learningNotes = parseStringArray(parsed.learningNotes);
 
   const practiceQuestion =
     (typeof parsed.practiceQuestion === "string" &&
       parsed.practiceQuestion.trim()) ||
     fallbackQuestion;
 
-  const rawCheckpoints = Array.isArray(parsed.checkpoints)
-    ? parsed.checkpoints
-    : [];
-  const checkpoints: ConceptCheckpoint[] = rawCheckpoints
-    .filter(
-      (cp): cp is Record<string, unknown> => Boolean(cp && typeof cp === "object")
-    )
-    .map((cp, index) => ({
-      id:
-        typeof cp.id === "string" && cp.id.trim()
-          ? cp.id.trim()
-          : `checkpoint_${index + 1}`,
-      title:
-        typeof cp.title === "string" && cp.title.trim()
-          ? cp.title.trim()
-          : `Checkpoint ${index + 1}`,
-      description:
-        typeof cp.description === "string" ? cp.description.trim() : "",
-    }))
-    .filter((cp) => cp.description.length > 0);
+  const checkpoints = parseCheckpoints(parsed.checkpoints);
 
   const referenceSolution =
     typeof parsed.referenceSolution === "string"
@@ -161,7 +132,7 @@ function parseGeneratedCard(
   if (
     learningNotes.length === 0 ||
     !practiceQuestion ||
-    checkpoints.length === 0 ||
+    !checkpoints ||
     !referenceSolution
   ) {
     throw new Error("Incomplete Concept Card returned by Gemini.");
@@ -180,12 +151,11 @@ function parseGeneratedCard(
 }
 
 export async function POST(request: Request): Promise<Response> {
-  let body: GenerateCardRequestBody;
-  try {
-    body = (await request.json()) as GenerateCardRequestBody;
-  } catch {
-    return jsonError(400, "INVALID_JSON", "Request body must be valid JSON.");
+  const parsedBody = await parseJsonBody<GenerateCardRequestBody>(request);
+  if (!parsedBody.ok) {
+    return parsedBody.response;
   }
+  const body = parsedBody.data;
 
   if (typeof body.notes !== "string" || body.notes.trim().length === 0) {
     return jsonError(
@@ -213,21 +183,17 @@ export async function POST(request: Request): Promise<Response> {
       ? body.practiceQuestion.trim().slice(0, MAX_QUESTION_LENGTH)
       : "";
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return jsonError(
-      503,
-      "GENERATE_CARD_UNAVAILABLE",
-      "Auto-generate requires GEMINI_API_KEY on the server. You can still enter your own Practice Question and apply your notes directly."
-    );
+  const gemini = requireGeminiClient(
+    "GENERATE_CARD_UNAVAILABLE",
+    "Auto-generate requires GEMINI_API_KEY on the server. You can still enter your own Practice Question and apply your notes directly."
+  );
+  if (!gemini.ok) {
+    return gemini.response;
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-
-    const result = await ai.models.generateContent({
-      model,
+    const result = await gemini.ai.models.generateContent({
+      model: gemini.model,
       contents: buildGenerateCardPrompt(notes, title, practiceQuestion),
       config: {
         systemInstruction: buildGenerateCardSystemInstruction(),
@@ -238,26 +204,16 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     const conceptCard = parseGeneratedCard(result.text, title, practiceQuestion);
-    return Response.json(
-      {
-        success: true,
-        data: { conceptCard },
-      },
-      { status: 200 }
-    );
+    return jsonSuccess({ conceptCard });
   } catch (error) {
-    if (isRateLimitError(error)) {
-      return jsonError(
-        429,
-        "GENERATE_CARD_RATE_LIMITED",
-        "Gemini rate limit reached while generating the Concept Card. Please wait a moment or enter your practice question manually."
-      );
-    }
-
-    return jsonError(
-      502,
-      "GENERATE_CARD_ERROR",
-      "Could not auto-generate a Concept Card right now. Please try again or enter your practice question manually."
-    );
+    return handleGeminiRouteError(error, {
+      routeLabel: "api/generate-card",
+      rateLimitCode: "GENERATE_CARD_RATE_LIMITED",
+      rateLimitMessage:
+        "Gemini rate limit reached while generating the Concept Card. Please wait a moment or enter your practice question manually.",
+      fallbackCode: "GENERATE_CARD_ERROR",
+      fallbackMessage:
+        "Could not auto-generate a Concept Card right now. Please try again or enter your practice question manually.",
+    });
   }
 }

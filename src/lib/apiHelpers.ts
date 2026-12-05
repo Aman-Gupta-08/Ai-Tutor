@@ -1,7 +1,41 @@
+import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { CONCEPT_CARD } from "@/lib/conceptCard";
-import type { ConceptCardData, ConceptCheckpoint } from "@/lib/types";
+import { SUBJECT_DOMAINS } from "@/lib/subjects";
+import type {
+  ConceptCardData,
+  ConceptCheckpoint,
+  SubjectDomain,
+} from "@/lib/types";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+
+/**
+ * Shared Gemini structured schema fragment for 3-5 Concept Checkpoints.
+ */
+export const CHECKPOINTS_ARRAY_SCHEMA: Schema = {
+  type: Type.ARRAY,
+  description:
+    "3 to 5 essential checkpoints that a complete learner explanation must cover.",
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      id: { type: Type.STRING },
+      title: { type: Type.STRING },
+      description: { type: Type.STRING },
+    },
+    required: ["id", "title", "description"],
+  },
+};
+
+export function jsonSuccess<T>(data: T, status = 200): Response {
+  return Response.json(
+    {
+      success: true,
+      data,
+    },
+    { status }
+  );
+}
 
 export function jsonError(status: number, code: string, message: string): Response {
   return Response.json(
@@ -11,6 +45,41 @@ export function jsonError(status: number, code: string, message: string): Respon
     },
     { status }
   );
+}
+
+export async function parseJsonBody<T>(
+  request: Request
+): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
+  try {
+    const data = (await request.json()) as T;
+    return { ok: true, data };
+  } catch {
+    return {
+      ok: false,
+      response: jsonError(400, "INVALID_JSON", "Request body must be valid JSON."),
+    };
+  }
+}
+
+export function requireGeminiClient(
+  unavailableCode: string,
+  unavailableMessage: string
+):
+  | { ok: true; ai: GoogleGenAI; model: string }
+  | { ok: false; response: Response } {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return {
+      ok: false,
+      response: jsonError(503, unavailableCode, unavailableMessage),
+    };
+  }
+
+  return {
+    ok: true,
+    ai: new GoogleGenAI({ apiKey }),
+    model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+  };
 }
 
 export function isRateLimitError(error: unknown): boolean {
@@ -25,7 +94,58 @@ export function isRateLimitError(error: unknown): boolean {
   return /\b(429|rate\s*limit|quota|resource_exhausted)\b/i.test(message);
 }
 
-function parseCheckpoints(raw: unknown): ConceptCheckpoint[] | null {
+export function handleGeminiRouteError(
+  error: unknown,
+  options: {
+    routeLabel: string;
+    rateLimitCode: string;
+    rateLimitMessage: string;
+    fallbackCode: string;
+    fallbackMessage: string;
+  }
+): Response {
+  console.error(`[${options.routeLabel}] Gemini request failed:`, error);
+
+  if (isRateLimitError(error)) {
+    return jsonError(429, options.rateLimitCode, options.rateLimitMessage);
+  }
+
+  return jsonError(502, options.fallbackCode, options.fallbackMessage);
+}
+
+export function sanitizePromptTag(input: string, tagName: string): string {
+  const pattern = new RegExp(`</?${tagName}>`, "gi");
+  return input.replace(pattern, "");
+}
+
+export function parseStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function resolveSubjectDomain(
+  rawSubject: unknown,
+  fallback: SubjectDomain = "Custom Notes"
+): SubjectDomain {
+  if (
+    typeof rawSubject === "string" &&
+    SUBJECT_DOMAINS.includes(rawSubject as SubjectDomain)
+  ) {
+    return rawSubject as SubjectDomain;
+  }
+  return fallback;
+}
+
+export function parseCheckpoints(
+  raw: unknown,
+  options: { requireAllValid?: boolean } = {}
+): ConceptCheckpoint[] | null {
+  const { requireAllValid = false } = options;
   if (!Array.isArray(raw) || raw.length === 0) {
     return null;
   }
@@ -34,25 +154,42 @@ function parseCheckpoints(raw: unknown): ConceptCheckpoint[] | null {
   for (let i = 0; i < raw.length; i++) {
     const item = raw[i];
     if (!item || typeof item !== "object") {
-      return null;
+      if (requireAllValid) {
+        return null;
+      }
+      continue;
     }
+
     const candidate = item as Record<string, unknown>;
-    const title =
-      typeof candidate.title === "string" ? candidate.title.trim() : "";
     const description =
       typeof candidate.description === "string"
         ? candidate.description.trim()
         : "";
-    if (!title || !description) {
+    if (!description) {
+      if (requireAllValid) {
+        return null;
+      }
+      continue;
+    }
+
+    const title =
+      typeof candidate.title === "string" && candidate.title.trim()
+        ? candidate.title.trim()
+        : requireAllValid
+          ? ""
+          : `Checkpoint ${normalized.length + 1}`;
+    if (!title) {
       return null;
     }
+
     const id =
       typeof candidate.id === "string" && candidate.id.trim()
         ? candidate.id.trim()
-        : `checkpoint_${i + 1}`;
+        : `checkpoint_${normalized.length + 1}`;
     normalized.push({ id, title, description });
   }
-  return normalized;
+
+  return normalized.length > 0 ? normalized : null;
 }
 
 /**
@@ -84,14 +221,10 @@ export function parseConceptCard(raw: unknown): ConceptCardData | null {
       ? candidate.referenceSolution.trim()
       : "";
 
-  const learningNotes = Array.isArray(candidate.learningNotes)
-    ? candidate.learningNotes
-        .filter((n): n is string => typeof n === "string")
-        .map((n) => n.trim())
-        .filter(Boolean)
-    : [];
-
-  const checkpoints = parseCheckpoints(candidate.checkpoints);
+  const learningNotes = parseStringArray(candidate.learningNotes);
+  const checkpoints = parseCheckpoints(candidate.checkpoints, {
+    requireAllValid: true,
+  });
 
   if (
     !title ||
