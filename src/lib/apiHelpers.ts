@@ -87,11 +87,20 @@ export function parseStructuredJsonObject(
 
 export function requireGeminiClient(
   unavailableCode: string,
-  unavailableMessage: string
+  unavailableMessage: string,
+  request?: Request
 ):
-  | { ok: true; ai: GoogleGenAI; model: string }
+  | {
+      ok: true;
+      ai: GoogleGenAI;
+      model: string;
+      credentialMode: "personal" | "server";
+    }
   | { ok: false; response: Response } {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const customHeaderKey = request?.headers.get("x-gemini-api-key")?.trim();
+  const serverKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = customHeaderKey || serverKey;
+
   if (!apiKey) {
     return {
       ok: false,
@@ -103,6 +112,7 @@ export function requireGeminiClient(
     ok: true,
     ai: new GoogleGenAI({ apiKey }),
     model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    credentialMode: customHeaderKey ? "personal" : "server",
   };
 }
 

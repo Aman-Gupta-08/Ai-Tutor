@@ -98,7 +98,31 @@ export interface GeminiTutorResponse {
   tutor_reply: string;
   summary_explanation: string;
   next_step_recommendation: string;
+  board_actions?: WhiteboardAction[];
 }
+
+export type WhiteboardAnchor =
+  | "top-left"
+  | "top-center"
+  | "center"
+  | "bottom-left"
+  | "bottom-center";
+
+export type WhiteboardColor = "blue" | "red" | "green" | "charcoal";
+
+export type WhiteboardAction =
+  | { type: "clearTutorLayer" }
+  | { type: "highlightRange"; from: number; to: number }
+  | { type: "crossOutRange"; from: number; to: number }
+  | { type: "pointToIndex"; index: number; label?: string }
+  | { type: "circleIndex"; index: number; color: WhiteboardColor }
+  | { type: "writeEquation"; text: string; anchor: WhiteboardAnchor }
+  | {
+      type: "writeNote";
+      text: string;
+      anchor: WhiteboardAnchor;
+      color: WhiteboardColor;
+    };
 
 export interface ConceptCheckpoint {
   id: string;

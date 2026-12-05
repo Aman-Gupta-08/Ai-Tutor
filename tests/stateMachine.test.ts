@@ -5,8 +5,13 @@ import {
   parseStructuredJsonObject,
 } from "../src/lib/apiHelpers";
 import {
+  buildSafeBoardActionsForTurn,
+  parseBoardActions,
+} from "../src/lib/whiteboardActions";
+import {
   BINARY_SEARCH_ARRAY,
   BINARY_SEARCH_TARGET,
+  CONCEPT_CARD,
   FINAL_INDEX,
   HIBERNATE_VERSIONING_CARD,
   MID_SEQUENCE,
@@ -407,4 +412,49 @@ test("API JSON helpers reject null, arrays, primitives, and empty payloads safel
     /not an object/i
   );
   assert.throws(() => parseStructuredJsonObject("   ", "Empty"), /Empty/);
+});
+
+test("Whiteboard actions sanitize out-of-range indices and prevent spoilers mid-run", () => {
+  const s0 = createInitialRunState();
+  const spoilerAi = makeAiResponse({
+    evaluation: "incorrect",
+    suggested_action: "hint_1",
+    board_actions: [
+      { type: "circleIndex", index: FINAL_INDEX, color: "green" },
+      { type: "highlightRange", from: 0, to: 8 },
+    ],
+  });
+  const s1Hint = advanceRunState(s0, "I think linear search works.", false, spoilerAi);
+
+  const safeInProgress = buildSafeBoardActionsForTurn(
+    s1Hint,
+    CONCEPT_CARD,
+    spoilerAi
+  );
+  // Final target index spoiler must be stripped while run is incomplete
+  assert.equal(
+    safeInProgress.some(
+      (act) => act.type === "circleIndex" && act.index === FINAL_INDEX
+    ),
+    false
+  );
+  assert.equal(
+    safeInProgress.some((act) => act.type === "highlightRange"),
+    true
+  );
+
+  const parsed = parseBoardActions(
+    [
+      { type: "highlightRange", from: 0, to: 8 },
+      { type: "circleIndex", index: 99, color: "blue" },
+      {
+        type: "writeEquation",
+        text: "mid = floor((low + high) / 2)",
+        anchor: "top-center",
+      },
+    ],
+    HIBERNATE_VERSIONING_CARD
+  );
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].type, "writeEquation");
 });

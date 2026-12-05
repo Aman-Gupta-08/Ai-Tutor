@@ -22,6 +22,10 @@ import {
   STUDY_ONLY_REDIRECT_REPLY,
 } from "@/lib/stateMachine";
 import { DEFAULT_SUBJECT_CARD } from "@/lib/subjects";
+import {
+  buildSafeBoardActionsForTurn,
+  parseBoardActions,
+} from "@/lib/whiteboardActions";
 import type {
   ChatMessage,
   ConceptCardData,
@@ -101,6 +105,25 @@ const GEMINI_TUTOR_RESPONSE_SCHEMA: Schema = {
       type: Type.STRING,
       description:
         "One concrete, actionable next step for the learner's continued study of this topic.",
+    },
+    board_actions: {
+      type: Type.ARRAY,
+      description:
+        "Optional 1 to 4 shared-whiteboard drawing cues (highlightRange, crossOutRange, pointToIndex, circleIndex, writeEquation, writeNote) supporting the current hint without spoiling the final answer.",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING },
+          from: { type: Type.INTEGER },
+          to: { type: Type.INTEGER },
+          index: { type: Type.INTEGER },
+          label: { type: Type.STRING },
+          color: { type: Type.STRING },
+          text: { type: Type.STRING },
+          anchor: { type: Type.STRING },
+        },
+        required: ["type"],
+      },
     },
   },
   required: [
@@ -317,7 +340,8 @@ function buildUserPrompt(
 }
 
 function parseGeminiTutorResponse(
-  rawText: string | undefined
+  rawText: string | undefined,
+  activeTopic: ConceptCardData
 ): GeminiTutorResponse {
   const parsed = parseStructuredJsonObject(
     rawText,
@@ -336,6 +360,7 @@ function parseGeminiTutorResponse(
     : "hint_1";
 
   const missingCheckpoints = parseStringArray(parsed.missing_checkpoints);
+  const boardActions = parseBoardActions(parsed.board_actions, activeTopic);
 
   return {
     evaluation,
@@ -351,6 +376,7 @@ function parseGeminiTutorResponse(
       typeof parsed.next_step_recommendation === "string"
         ? parsed.next_step_recommendation
         : "",
+    board_actions: boardActions.length > 0 ? boardActions : undefined,
   };
 }
 
@@ -421,7 +447,10 @@ export async function POST(request: Request): Promise<Response> {
       undefined,
       activeTopic
     );
-    return jsonSuccess({ state: nextState });
+    return jsonSuccess({
+      state: nextState,
+      boardActions: buildSafeBoardActionsForTurn(nextState, activeTopic),
+    });
   }
 
   // Pre-LLM Guardrail 3: Bypass LLM for empty/whitespace inputs (study-focus redirect).
@@ -441,7 +470,14 @@ export async function POST(request: Request): Promise<Response> {
       emptyRedirectResponse,
       activeTopic
     );
-    return jsonSuccess({ state: nextState });
+    return jsonSuccess({
+      state: nextState,
+      boardActions: buildSafeBoardActionsForTurn(
+        nextState,
+        activeTopic,
+        emptyRedirectResponse
+      ),
+    });
   }
 
   // Pre-LLM Guardrail 4: Deterministic prompt-injection & entertainment block.
@@ -456,12 +492,16 @@ export async function POST(request: Request): Promise<Response> {
       undefined,
       activeTopic
     );
-    return jsonSuccess({ state: nextState });
+    return jsonSuccess({
+      state: nextState,
+      boardActions: buildSafeBoardActionsForTurn(nextState, activeTopic),
+    });
   }
 
   const gemini = requireGeminiClient(
     "TUTOR_FALLBACK_UNAVAILABLE",
-    "Tutor Fallback (Configuration): GEMINI_API_KEY is not configured on the server. Please add it to .env.local and restart the server."
+    "Tutor Fallback (Configuration): GEMINI_API_KEY is not configured on the server and no personal key was supplied. Add one in API Settings or .env.local.",
+    request
   );
   if (!gemini.ok) {
     return gemini.response;
@@ -479,7 +519,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
 
-    const aiResponse = parseGeminiTutorResponse(result.text);
+    const aiResponse = parseGeminiTutorResponse(result.text, activeTopic);
     const nextState = advanceRunState(
       state,
       learnerMessage,
@@ -487,7 +527,14 @@ export async function POST(request: Request): Promise<Response> {
       aiResponse,
       activeTopic
     );
-    return jsonSuccess({ state: nextState });
+    return jsonSuccess({
+      state: nextState,
+      boardActions: buildSafeBoardActionsForTurn(
+        nextState,
+        activeTopic,
+        aiResponse
+      ),
+    });
   } catch (error) {
     if (error instanceof RunStateError) {
       return jsonError(400, error.code, error.message);

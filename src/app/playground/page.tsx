@@ -3,15 +3,25 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CustomTopicModal } from "@/components/CustomTopicModal";
+import { GeminiKeyModal } from "@/components/GeminiKeyModal";
 import {
   TUTOR_MODES,
   TutorChatPane,
   type TutorActivityMode,
 } from "@/components/TutorChatPane";
 import { VisualStagePane } from "@/components/VisualStagePane";
+import {
+  buildGeminiRequestHeaders,
+  getStoredGeminiKey,
+} from "@/lib/clientKeyStorage";
 import { createInitialRunState } from "@/lib/stateMachine";
 import { DEFAULT_SUBJECT_CARD, SUBJECT_PRESETS } from "@/lib/subjects";
-import type { ConceptCardData, RunState, SubjectDomain } from "@/lib/types";
+import type {
+  ConceptCardData,
+  RunState,
+  SubjectDomain,
+  WhiteboardAction,
+} from "@/lib/types";
 
 type SubjectFilter = "All" | Exclude<SubjectDomain, "Custom Notes">;
 
@@ -30,7 +40,7 @@ const CUSTOM_TOPIC_STORAGE_KEY = "ai_tutor_custom_topic";
 
 interface TutorApiSuccess {
   success: true;
-  data: { state: RunState };
+  data: { state: RunState; boardActions?: WhiteboardAction[] };
 }
 
 interface TutorApiFailure {
@@ -52,8 +62,13 @@ export default function PlaygroundPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
+  const [hasPersonalKey, setHasPersonalKey] = useState(false);
+  const [boardActions, setBoardActions] = useState<readonly WhiteboardAction[]>([]);
+  const [boardActionRevision, setBoardActionRevision] = useState(0);
 
   useEffect(() => {
+    setHasPersonalKey(Boolean(getStoredGeminiKey()));
     const params = new URLSearchParams(window.location.search);
     const openCustom = params.get("custom");
     const subjectParam = params.get("subject");
@@ -105,6 +120,8 @@ export default function PlaygroundPage() {
     setRunState(createInitialRunState());
     setDraftMessage("");
     setErrorMessage(null);
+    setBoardActions([]);
+    setBoardActionRevision((prev) => prev + 1);
   }
 
   function handleSelectSubjectFilter(filter: SubjectFilter) {
@@ -146,7 +163,7 @@ export default function PlaygroundPage() {
     try {
       const response = await fetch("/api/tutor", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildGeminiRequestHeaders(),
         body: JSON.stringify({
           learnerMessage: messageToSend,
           triggerShowSolution,
@@ -168,6 +185,10 @@ export default function PlaygroundPage() {
       }
 
       setRunState(payload.data.state);
+      if (payload.data.boardActions && payload.data.boardActions.length > 0) {
+        setBoardActions(payload.data.boardActions);
+        setBoardActionRevision((prev) => prev + 1);
+      }
       if (!triggerShowSolution) {
         setDraftMessage("");
       }
@@ -184,6 +205,8 @@ export default function PlaygroundPage() {
     setRunState(createInitialRunState());
     setDraftMessage("");
     setErrorMessage(null);
+    setBoardActions([]);
+    setBoardActionRevision((prev) => prev + 1);
   }
 
   const isCustomActive = !SUBJECT_PRESETS.some(
@@ -219,6 +242,17 @@ export default function PlaygroundPage() {
                   Topic Locked During Active Run
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setIsKeyModalOpen(true)}
+                className={`inline-flex min-h-12 cursor-pointer items-center rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                  hasPersonalKey
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : "border-[#EAD5C8] bg-[#FDF2EC] text-[#2C1B14] hover:bg-[#F9E6DC]"
+                }`}
+              >
+                {hasPersonalKey ? "🔑 Personal Key Active" : "🔑 Gemini Key"}
+              </button>
               <button
                 type="button"
                 disabled={isTopicLocked}
@@ -292,6 +326,8 @@ export default function PlaygroundPage() {
               isCompleted={runState.isCompleted}
               draftMessage={draftMessage}
               messages={runState.messages}
+              boardActions={boardActions}
+              boardActionRevision={boardActionRevision}
             />
           </div>
           <div className="min-w-0">
@@ -321,6 +357,14 @@ export default function PlaygroundPage() {
           setIsCustomModalOpen(false);
         }}
         variant="warm"
+      />
+
+      <GeminiKeyModal
+        isOpen={isKeyModalOpen}
+        onClose={() => setIsKeyModalOpen(false)}
+        onKeyStatusChange={({ hasPersonalKey: hasKey }) =>
+          setHasPersonalKey(hasKey)
+        }
       />
     </div>
   );

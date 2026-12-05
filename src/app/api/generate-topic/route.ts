@@ -364,7 +364,8 @@ export async function POST(request: Request): Promise<Response> {
   const subject = resolveSubjectDomain(body.subject);
   const gemini = requireGeminiClient(
     "GENERATE_TOPIC_UNAVAILABLE",
-    "Topic generator fallback: GEMINI_API_KEY is not configured on the server. Add it to .env.local or use a built-in preset / manual notes mode."
+    "Topic generator fallback: GEMINI_API_KEY is not configured on the server and no personal key was supplied. Add it to API Settings or use a built-in preset.",
+    request
   );
   if (!gemini.ok) {
     return gemini.response;

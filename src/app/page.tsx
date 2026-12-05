@@ -27,17 +27,17 @@ const CUSTOM_TOPIC_STORAGE_KEY = "ai_tutor_custom_topic";
 const HOW_IT_WORKS_STEPS = [
   {
     step: "01",
-    title: "Paste Notes or Pick a Subject",
+    title: "Speak, Type, or Paste Notes",
     description:
-      "Start with Binary Search, pick from 8 STEM & Humanities presets, or paste your own lecture notes to generate a custom study card.",
+      "Start with Binary Search, use voice dictation or text, pick from 8 presets, or paste lecture notes—with default Gemini or your own key.",
     accent: "bg-[#FFF1EC] text-[#C84B2C] border-[#FFD5C8]",
     crewId: "pixel" as StudyCrewId,
   },
   {
     step: "02",
-    title: "Solve in 3 Socratic Turns (Max 2 Hints)",
+    title: "Draw & Reason in 3 Socratic Turns",
     description:
-      "Mochi and Jelly diagnose your reasoning against atomic checkpoints—nudging with Hint 1 & Hint 2 without ever spoiling the answer.",
+      "Sketch steps on the shared whiteboard while Mochi and Jelly diagnose your reasoning—nudging with up to 2 progressive hints without spoiling answers.",
     accent: "bg-violet-50 text-violet-700 border-violet-200",
     crewId: "jelly" as StudyCrewId,
   },
@@ -45,7 +45,7 @@ const HOW_IT_WORKS_STEPS = [
     step: "03",
     title: "Unlock Visual Playback & Summary",
     description:
-      "Complete your run (or click Show Solution) to unlock AlgoVision step-by-step playback and receive an evidence-based Understanding Summary.",
+      "Complete your run (or click Show Solution) to unlock animated AlgoVision step playback, tutor ink traces, and an evidence-based summary.",
     accent: "bg-emerald-50 text-emerald-700 border-emerald-200",
     crewId: "nimbus" as StudyCrewId,
   },
@@ -98,9 +98,9 @@ export default function TinycrewHomePage() {
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base lg:text-lg">
-            Guided 3-turn Socratic reasoning with progressive hints, Study-Only
-            focus guardrails, and unlocked AlgoVision visual step playback—zero
-            login required.
+            Speak or type your reasoning across 3 Socratic turns while drawing on
+            a shared whiteboard with live AlgoVision tutor ink—zero login
+            required, with optional personal Gemini key support.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">

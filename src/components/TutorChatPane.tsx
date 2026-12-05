@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { SummaryCard } from "@/components/SummaryCard";
 import { TutorMessageList } from "@/components/TutorMessageList";
 import { getMaxHints, MAX_TURNS } from "@/lib/stateMachine";
@@ -118,12 +125,146 @@ export function TutorChatPane({
   const inputDisabled = state.isCompleted || isLoading;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const lastSpokenMessageIdRef = useRef<string | null>(null);
+
+  const [isListening, setIsListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   const helperChips = getHelperChips(activeTopic);
+
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  const speakText = useCallback(
+    (text: string) => {
+      if (
+        !voiceEnabled ||
+        typeof window === "undefined" ||
+        !("speechSynthesis" in window)
+      ) {
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const preferred =
+        voices.find(
+          (v) =>
+            v.lang.startsWith("en") &&
+            /samantha|aria|ava|jenny|google.*english|zira/i.test(v.name)
+        ) ?? voices.find((v) => v.lang.startsWith("en"));
+      if (preferred) {
+        utterance.voice = preferred;
+      }
+      utterance.rate = 1.02;
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    },
+    [voiceEnabled]
+  );
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [state.messages.length, isLoading, state.isCompleted]);
+
+  useEffect(() => {
+    const latest = state.messages.at(-1);
+    if (
+      latest &&
+      latest.role === "tutor" &&
+      latest.id !== lastSpokenMessageIdRef.current
+    ) {
+      lastSpokenMessageIdRef.current = latest.id;
+      speakText(latest.content);
+    }
+  }, [state.messages, speakText]);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      stopSpeaking();
+    };
+  }, [stopSpeaking]);
+
+  function handleToggleListening() {
+    if (inputDisabled) {
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    stopSpeaking();
+    setVoiceNotice(null);
+
+    type SpeechRecognitionCtor = new () => {
+      continuous: boolean;
+      interimResults: boolean;
+      lang: string;
+      onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setVoiceNotice(
+        "Voice dictation is unavailable in this browser. Type your reasoning below instead."
+      );
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
+    const baseDraft = draftMessage.trim();
+
+    recognition.onresult = (event) => {
+      const parts: string[] = [];
+      for (let i = 0; i < event.results.length; i++) {
+        const piece = event.results[i]?.[0]?.transcript?.trim();
+        if (piece) {
+          parts.push(piece);
+        }
+      }
+      const spoken = parts.join(" ");
+      if (spoken) {
+        onDraftChange(baseDraft ? `${baseDraft} ${spoken}` : spoken);
+      }
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      setVoiceNotice(
+        "Microphone capture interrupted. Check mic permissions or type below."
+      );
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    recognition.start();
+  }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -231,14 +372,39 @@ export function TutorChatPane({
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={onShowSolution}
-            disabled={inputDisabled}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            Show Solution
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (voiceEnabled) {
+                  stopSpeaking();
+                  setVoiceEnabled(false);
+                } else {
+                  setVoiceEnabled(true);
+                }
+              }}
+              aria-pressed={voiceEnabled}
+              aria-label={
+                voiceEnabled ? "Mute tutor voice" : "Turn tutor voice on"
+              }
+              className={`inline-flex min-h-12 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                voiceEnabled
+                  ? "border-[#D96B43] bg-[#FDF2EC] text-[#C85B32]"
+                  : "border-[#EAD5C8] bg-white text-[#6E5347] hover:bg-[#FFF5F0]"
+              }`}
+            >
+              <span>{voiceEnabled ? (isSpeaking ? "🔊 Speaking" : "🔊 Voice On") : "🔇 Voice Off"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onShowSolution}
+              disabled={inputDisabled}
+              className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-4 py-2 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            >
+              Show Solution
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -395,6 +561,11 @@ export function TutorChatPane({
         <label htmlFor="learner-explanation-input" className="sr-only">
           Your explanation
         </label>
+        {voiceNotice && (
+          <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+            {voiceNotice}
+          </p>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <textarea
             ref={textareaRef}
@@ -411,13 +582,31 @@ export function TutorChatPane({
             }
             className="w-full resize-none rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2.5 text-base text-[#2C1B14] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-[#F9E6DC]/50 disabled:text-[#6E5347] sm:text-sm"
           />
-          <button
-            type="submit"
-            disabled={inputDisabled}
-            className="inline-flex min-h-12 w-full shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#D9B8A6] sm:w-auto"
-          >
-            {isLoading ? "Sending..." : "Submit"}
-          </button>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={handleToggleListening}
+              disabled={inputDisabled}
+              aria-pressed={isListening}
+              aria-label={
+                isListening ? "Stop voice input" : "Speak your reasoning"
+              }
+              className={`inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3.5 py-2.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                isListening
+                  ? "animate-pulse border-rose-400 bg-rose-50 text-rose-800"
+                  : "border-[#EAD5C8] bg-[#FFF5F0] text-[#5B4236] hover:bg-[#F9E6DC]"
+              }`}
+            >
+              {isListening ? "🎙️ Listening..." : "🎙️ Speak"}
+            </button>
+            <button
+              type="submit"
+              disabled={inputDisabled}
+              className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#D9B8A6] sm:flex-none"
+            >
+              {isLoading ? "Sending..." : "Submit"}
+            </button>
+          </div>
         </div>
       </form>
     </section>

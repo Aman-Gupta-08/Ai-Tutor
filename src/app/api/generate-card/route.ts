@@ -185,7 +185,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const gemini = requireGeminiClient(
     "GENERATE_CARD_UNAVAILABLE",
-    "Auto-generate requires GEMINI_API_KEY on the server. You can still enter your own Practice Question and apply your notes directly."
+    "Auto-generate requires GEMINI_API_KEY on the server or a personal key in API Settings. You can still enter your own Practice Question and apply your notes directly.",
+    request
   );
   if (!gemini.ok) {
     return gemini.response;

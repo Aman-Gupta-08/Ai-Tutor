@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { StudyCrewAvatar } from "@/components/StudyCrewAvatar";
+import { buildGeminiRequestHeaders } from "@/lib/clientKeyStorage";
 import { buildCustomSubjectCard, SUBJECT_DOMAINS } from "@/lib/subjects";
 import type { ConceptCardData, SubjectDomain } from "@/lib/types";
 
@@ -68,7 +69,7 @@ export function CustomTopicModal({
     try {
       const response = await fetch("/api/generate-topic", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildGeminiRequestHeaders(),
         body: JSON.stringify({
           subject: customSubject,
           customInput: customTitle.trim()

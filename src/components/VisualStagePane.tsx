@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { BinarySearchArrayVisualizer } from "@/components/BinarySearchArrayVisualizer";
 import { CheckpointTrackerList } from "@/components/CheckpointTrackerList";
+import { SharedWhiteboard } from "@/components/SharedWhiteboard";
 import { VisualStepCanvas } from "@/components/VisualStepCanvas";
 import { matchesCheckpoint } from "@/lib/checkpoints";
-import type { ChatMessage, ConceptCardData } from "@/lib/types";
+import type { ChatMessage, ConceptCardData, WhiteboardAction } from "@/lib/types";
 
 export interface VisualStagePaneProps {
   activeTopic: ConceptCardData;
   isCompleted: boolean;
   draftMessage: string;
   messages: readonly ChatMessage[];
+  boardActions?: readonly WhiteboardAction[];
+  boardActionRevision?: number;
 }
 
 function LockBadgeIcon() {
@@ -37,6 +40,8 @@ export function VisualStagePane({
   isCompleted,
   draftMessage,
   messages,
+  boardActions = [],
+  boardActionRevision = 0,
 }: VisualStagePaneProps) {
   const [selectedArrayIndex, setSelectedArrayIndex] = useState<number | null>(
     null
@@ -44,6 +49,7 @@ export function VisualStagePane({
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMobileExpanded, setIsMobileExpanded] = useState(true);
+  const [stageMode, setStageMode] = useState<"steps" | "whiteboard">("steps");
 
   const visualSteps = activeTopic.visualSteps ?? [];
   const totalSteps = visualSteps.length;
@@ -203,19 +209,59 @@ export function VisualStagePane({
             >
               AlgoVision Visual Stage
             </h3>
-            {isCompleted ? (
-              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                Playback Unlocked
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F9E6DC] px-2.5 py-0.5 text-[11px] font-semibold text-[#6E5347]">
-                <LockBadgeIcon />
-                Spoiler Guard Active
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="tablist"
+                aria-label="Visual stage mode"
+                className="inline-flex rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={stageMode === "steps"}
+                  onClick={() => setStageMode("steps")}
+                  className={`min-h-9 cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    stageMode === "steps"
+                      ? "bg-[#2C1B14] text-white shadow-2xs"
+                      : "text-[#6E5347] hover:text-[#2C1B14]"
+                  }`}
+                >
+                  📊 Step Stage
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={stageMode === "whiteboard"}
+                  onClick={() => setStageMode("whiteboard")}
+                  className={`min-h-9 cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    stageMode === "whiteboard"
+                      ? "bg-[#2C1B14] text-white shadow-2xs"
+                      : "text-[#6E5347] hover:text-[#2C1B14]"
+                  }`}
+                >
+                  ✏️ Whiteboard
+                </button>
+              </div>
+              {isCompleted ? (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                  Playback Unlocked
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#F9E6DC] px-2.5 py-0.5 text-[11px] font-semibold text-[#6E5347]">
+                  <LockBadgeIcon />
+                  Spoiler Guard Active
+                </span>
+              )}
+            </div>
           </div>
 
-          {!isCompleted ? (
+          {stageMode === "whiteboard" ? (
+            <SharedWhiteboard
+              activeTopic={activeTopic}
+              tutorActions={boardActions}
+              actionRevision={boardActionRevision}
+            />
+          ) : !isCompleted ? (
             <div className="space-y-2.5">
               {activeTopic.array && activeTopic.array.length > 0 ? (
                 <>
