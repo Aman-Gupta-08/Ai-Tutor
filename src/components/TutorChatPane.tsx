@@ -111,7 +111,7 @@ function displayActionBadge(badge?: string): string | undefined {
 
 function getActionBadgeStyle(badge?: string): string {
   if (!badge) {
-    return "bg-slate-100 text-slate-700";
+    return "bg-[#F9E6DC] text-[#5B4236]";
   }
   if (badge === "Complete") {
     return "bg-emerald-100 text-emerald-800";
@@ -126,9 +126,9 @@ function getActionBadgeStyle(badge?: string): string {
     return "bg-amber-200 text-amber-950";
   }
   if (badge === "Worked Solution") {
-    return "bg-indigo-100 text-indigo-800";
+    return "bg-[#F9E6DC] text-[#C85B32]";
   }
-  return "bg-slate-100 text-slate-700";
+  return "bg-[#F9E6DC] text-[#5B4236]";
 }
 
 export function TutorChatPane({
@@ -202,16 +202,16 @@ export function TutorChatPane({
 
   return (
     <section
-      aria-label="Khanmigo Socratic Tutor Drawer"
-      className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm"
+      aria-label="Brainy Tutor Socratic Workspace"
+      className="flex flex-col rounded-2xl border border-[#EAD5C8] bg-white shadow-sm"
     >
       {/* Header Controls: Mode Switcher, 3-Turn Stepper, Hint Tokens, Show Solution */}
-      <div className="space-y-3 border-b border-slate-200 px-5 py-4">
+      <div className="space-y-3 border-b border-[#F3E2D8] px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <label
               htmlFor="tutor-mode-select"
-              className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
+              className="text-[11px] font-bold tracking-wider text-[#6E5347] uppercase"
             >
               Mode
             </label>
@@ -222,7 +222,7 @@ export function TutorChatPane({
               onChange={(e) =>
                 onTutorModeChange(e.target.value as TutorActivityMode)
               }
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg border border-[#EAD5C8] bg-[#FDF2EC] px-2.5 py-1 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {TUTOR_MODES.map((mode) => (
                 <option key={mode} value={mode}>
@@ -236,7 +236,7 @@ export function TutorChatPane({
             type="button"
             onClick={onShowSolution}
             disabled={inputDisabled}
-            className="inline-flex cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center rounded-lg border border-[#D96B43] bg-[#FFF5F0] px-3.5 py-1.5 text-xs font-bold text-[#C85B32] transition hover:bg-[#F9E6DC] focus:outline-none focus:ring-2 focus:ring-[#D96B43] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Show Solution
           </button>
@@ -245,7 +245,7 @@ export function TutorChatPane({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* 3-Turn Progress Stepper */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-slate-500">
+            <span className="text-[11px] font-semibold text-[#6E5347]">
               Turn {state.turnCount}/{MAX_TURNS}
             </span>
             <ol
@@ -265,8 +265,8 @@ export function TutorChatPane({
                       isDone
                         ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                         : isActive
-                          ? "border-indigo-400 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-200"
-                          : "border-slate-200 bg-slate-50 text-slate-400"
+                          ? "border-[#D96B43] bg-[#FDF2EC] text-[#C85B32] ring-2 ring-[#D96B43]/30"
+                          : "border-[#EAD5C8] bg-[#FFF5F0] text-[#9A7F72]"
                     }`}
                   >
                     {isDone ? (
@@ -274,7 +274,7 @@ export function TutorChatPane({
                     ) : isActive ? (
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-600"
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#D96B43]"
                       />
                     ) : (
                       isLockedFuture && <LockIcon />
@@ -288,7 +288,7 @@ export function TutorChatPane({
 
           {/* Interactive Hint Tokens */}
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500">
+            <span className="text-[11px] font-semibold text-[#6E5347]">
               Hints: {state.hintCount} / {maxHints}
             </span>
             {[1, 2].map((hintNum) => {
@@ -307,10 +307,10 @@ export function TutorChatPane({
                   }
                   className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition-all duration-300 ${
                     isLockedByClarification
-                      ? "border-slate-200 bg-slate-100 text-slate-400 line-through"
+                      ? "border-[#EAD5C8] bg-[#F9E6DC]/60 text-[#9A7F72] line-through"
                       : isUsed
                         ? "scale-105 border-amber-300 bg-amber-100 text-amber-900 shadow-2xs"
-                        : "border-slate-200 bg-white text-slate-600"
+                        : "border-[#EAD5C8] bg-white text-[#5B4236]"
                   }`}
                 >
                   {isLockedByClarification ? (
@@ -329,14 +329,21 @@ export function TutorChatPane({
       {/* Chat Stream */}
       <div className="flex-1 space-y-4 p-5">
         {state.messages.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
-            <p className="font-semibold text-slate-900">
-              Khanmigo Coach · {tutorMode}
-            </p>
-            <p className="mt-1">
-              {activeTopic.starterPrompt ??
-                `Explain your reasoning for: ${activeTopic.practiceQuestion}`}
-            </p>
+          <div className="flex items-start gap-3 rounded-xl border border-dashed border-[#D9B8A6] bg-[#FDF2EC] p-4 text-sm leading-relaxed text-[#5B4236]">
+            <img
+              src="/images/mascot-hero.jpg"
+              alt="Brainy Tutor mascot"
+              className="h-10 w-10 shrink-0 rounded-full border border-[#EAD5C8] object-cover"
+            />
+            <div>
+              <p className="font-bold text-[#2C1B14]">
+                Brainy Tutor Coach · {tutorMode}
+              </p>
+              <p className="mt-1">
+                {activeTopic.starterPrompt ??
+                  `Explain your reasoning for: ${activeTopic.practiceQuestion}`}
+              </p>
+            </div>
           </div>
         ) : (
           <div className="space-y-4" role="log" aria-live="polite">
@@ -356,23 +363,23 @@ export function TutorChatPane({
                   <div
                     className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       isLearner
-                        ? "bg-slate-900 text-white"
+                        ? "bg-[#2C1B14] text-[#FDF2EC]"
                         : isStudyFocusRedirect
                           ? "border-2 border-amber-300 bg-amber-50 text-amber-950 shadow-2xs"
-                          : "border border-slate-200 bg-slate-50 text-slate-800 shadow-2xs"
+                          : "border border-[#EAD5C8] bg-[#FFF5F0] text-[#2C1B14] shadow-2xs"
                     }`}
                   >
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       <span
                         className={`text-[11px] font-semibold tracking-wide uppercase ${
                           isLearner
-                            ? "text-slate-300"
+                            ? "text-[#E2C6B5]"
                             : isStudyFocusRedirect
                               ? "text-amber-800"
-                              : "text-slate-500"
+                              : "text-[#6E5347]"
                         }`}
                       >
-                        {isLearner ? "You" : "Khanmigo Tutor"}
+                        {isLearner ? "You" : "Brainy Tutor"}
                       </span>
                       {!isLearner && badgeText && (
                         <span
@@ -399,12 +406,12 @@ export function TutorChatPane({
         {isLoading && (
           <div
             role="status"
-            className="animate-message-in flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-sm font-medium text-indigo-800"
+            className="animate-message-in flex items-center gap-3 rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] px-4 py-3 text-sm font-medium text-[#C85B32]"
           >
             <span className="flex items-center gap-1" aria-hidden="true">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-600 [animation-delay:0ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-600 [animation-delay:150ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-600 [animation-delay:300ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:0ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:150ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:300ms]" />
             </span>
             Tutor is reviewing your reasoning...
           </div>
@@ -443,10 +450,10 @@ export function TutorChatPane({
       {/* Subject-Aware Quick-Start & Symbol Chips + Input Form */}
       <form
         onSubmit={handleFormSubmit}
-        className="border-t border-slate-200 bg-slate-50/70 p-4 sm:px-5"
+        className="border-t border-[#EAD5C8] bg-[#FDF2EC]/70 p-4 sm:px-5"
       >
         <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-medium text-slate-500">
+          <span className="mr-1 text-[11px] font-medium text-[#6E5347]">
             Quick insert:
           </span>
           {helperChips.map((chip) => (
@@ -455,7 +462,7 @@ export function TutorChatPane({
               type="button"
               disabled={inputDisabled}
               onClick={() => handleInsertChip(chip)}
-              className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="cursor-pointer rounded-md border border-[#EAD5C8] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#5B4236] transition hover:border-[#D96B43] hover:bg-[#FFF5F0] hover:text-[#C85B32] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {chip.trimEnd()}
             </button>
@@ -479,12 +486,12 @@ export function TutorChatPane({
                 ? "This run is complete. Click 'Start New Run' above to try again or switch topics."
                 : `Explain your reasoning for "${activeTopic.title}"... (Enter to submit, Shift+Enter for new line)`
             }
-            className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+            className="w-full resize-none rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2.5 text-sm text-[#2C1B14] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-[#F9E6DC]/50 disabled:text-[#6E5347]"
           />
           <button
             type="submit"
             disabled={inputDisabled}
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#D9B8A6]"
           >
             {isLoading ? "Sending..." : "Submit"}
           </button>

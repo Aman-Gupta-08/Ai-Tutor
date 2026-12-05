@@ -51,7 +51,7 @@ function CheckCircle2Icon({ checked }: { checked: boolean }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
-        checked ? "scale-110 text-emerald-600" : "scale-100 text-slate-400"
+        checked ? "scale-110 text-emerald-600" : "scale-100 text-[#9A7F72]"
       }`}
     >
       <circle cx="12" cy="12" r="10" />
@@ -158,7 +158,6 @@ export function VisualStepCanvas({
 }: VisualStepCanvasProps) {
   const { highlights } = step;
 
-  // DSA & Coding array pointer visualization
   if (
     highlights.kind === "array_pointers" &&
     activeTopic.array &&
@@ -189,11 +188,11 @@ export function VisualStepCanvas({
           onSelectIndex={onSelectArrayIndex}
           activeStep={matchedIteration}
         />
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-xs font-bold text-slate-900">
+        <div className="rounded-xl border border-[#EAD5C8] bg-[#FFF5F0] p-3">
+          <p className="text-xs font-bold text-[#2C1B14]">
             Step {step.stepNumber}: {step.title}
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-700">
+          <p className="mt-1 text-xs leading-relaxed text-[#5B4236]">
             {step.description}
           </p>
         </div>
@@ -201,12 +200,11 @@ export function VisualStepCanvas({
     );
   }
 
-  // Mathematics / Physics equation state transition card
   if (highlights.kind === "equation") {
     return (
-      <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white p-4">
+      <div className="rounded-xl border border-[#EAD5C8] bg-gradient-to-br from-[#F9E6DC]/70 to-[#FFF5F0] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+          <span className="inline-flex items-center rounded-full bg-[#D96B43]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#C85B32]">
             Step {step.stepNumber} · Equation State
           </span>
           {highlights.rule && (
@@ -215,37 +213,36 @@ export function VisualStepCanvas({
             </span>
           )}
         </div>
-        <h4 className="mt-2.5 text-sm font-bold text-slate-900">{step.title}</h4>
+        <h4 className="mt-2.5 text-sm font-bold text-[#2C1B14]">{step.title}</h4>
 
         <div className="mt-3 grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-700">
-            <span className="block text-[10px] font-semibold text-slate-400 uppercase">
+          <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs text-[#5B4236]">
+            <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
               Before
             </span>
             {highlights.before ?? "Initial expression"}
           </div>
           <span
             aria-hidden="true"
-            className="text-center font-mono text-sm font-bold text-indigo-600"
+            className="text-center font-mono text-sm font-bold text-[#D96B43]"
           >
             →
           </span>
-          <div className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 font-mono text-xs font-bold text-indigo-950">
-            <span className="block text-[10px] font-semibold text-indigo-600 uppercase">
+          <div className="rounded-lg border border-[#D96B43]/40 bg-[#FDF2EC] px-3 py-2 font-mono text-xs font-bold text-[#2C1B14]">
+            <span className="block text-[10px] font-semibold text-[#C85B32] uppercase">
               Transformed
             </span>
             {highlights.after ?? "Result"}
           </div>
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-slate-700">
+        <p className="mt-3 text-xs leading-relaxed text-[#5B4236]">
           {step.description}
         </p>
       </div>
     );
   }
 
-  // Chemistry reaction step card
   if (highlights.kind === "reaction") {
     return (
       <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50/70 to-white p-4">
@@ -259,11 +256,11 @@ export function VisualStepCanvas({
             </span>
           )}
         </div>
-        <h4 className="mt-2.5 text-sm font-bold text-slate-900">{step.title}</h4>
+        <h4 className="mt-2.5 text-sm font-bold text-[#2C1B14]">{step.title}</h4>
 
         <div className="mt-3 grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800">
-            <span className="block text-[10px] font-semibold text-slate-400 uppercase">
+          <div className="rounded-lg border border-[#EAD5C8] bg-white px-3 py-2 font-mono text-xs text-[#2C1B14]">
+            <span className="block text-[10px] font-semibold text-[#9A7F72] uppercase">
               Reactants / Input
             </span>
             {highlights.reactants ?? "Reactants"}
@@ -282,45 +279,44 @@ export function VisualStepCanvas({
           </div>
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-slate-700">
+        <p className="mt-3 text-xs leading-relaxed text-[#5B4236]">
           {step.description}
         </p>
       </div>
     );
   }
 
-  // Biology / History / Geography / Stack / Custom concept-node & timeline card
   return (
-    <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50/70 to-white p-4">
+    <div className="rounded-xl border border-[#EAD5C8] bg-gradient-to-br from-[#F9E6DC]/60 to-[#FFF5F0] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-900">
+        <span className="inline-flex items-center rounded-full bg-[#D96B43]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#C85B32]">
           Step {step.stepNumber} · Concept Node
         </span>
         {highlights.stageOrDate && (
-          <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
+          <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5B4236] ring-1 ring-[#EAD5C8]">
             {highlights.stageOrDate}
           </span>
         )}
       </div>
 
-      <h4 className="mt-2.5 text-sm font-bold text-slate-900">{step.title}</h4>
+      <h4 className="mt-2.5 text-sm font-bold text-[#2C1B14]">{step.title}</h4>
 
       {(highlights.nodeLabel || highlights.relation) && (
-        <div className="mt-3 rounded-lg border border-sky-200 bg-white p-3">
+        <div className="mt-3 rounded-lg border border-[#EAD5C8] bg-white p-3">
           {highlights.nodeLabel && (
-            <p className="font-mono text-xs font-bold text-sky-950">
+            <p className="font-mono text-xs font-bold text-[#2C1B14]">
               {highlights.nodeLabel}
             </p>
           )}
           {highlights.relation && (
-            <p className="mt-1 text-xs font-medium text-indigo-700">
+            <p className="mt-1 text-xs font-medium text-[#C85B32]">
               ↳ {highlights.relation}
             </p>
           )}
         </div>
       )}
 
-      <p className="mt-3 text-xs leading-relaxed text-slate-700">
+      <p className="mt-3 text-xs leading-relaxed text-[#5B4236]">
         {step.description}
       </p>
     </div>
@@ -392,12 +388,12 @@ export function VisualStagePane({
   return (
     <aside
       aria-label="AlgoVision Stage and Study Context Card"
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="space-y-5 rounded-2xl border border-[#EAD5C8] bg-white p-6 shadow-sm"
     >
       {/* Context Card Header */}
-      <div className="border-b border-slate-100 pb-4">
+      <div className="border-b border-[#F3E2D8] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200/70">
+          <span className="inline-flex items-center rounded-full bg-[#F9E6DC] px-2.5 py-0.5 text-xs font-bold text-[#C85B32] ring-1 ring-[#E2C6B5]">
             {activeTopic.subject ?? "Custom Notes"}
           </span>
           {activeTopic.target !== undefined && (
@@ -406,12 +402,12 @@ export function VisualStagePane({
                 Target: {activeTopic.target}
               </span>
               {activeTopic.timeComplexity && (
-                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                <span className="inline-flex items-center rounded-md bg-[#FDF2EC] px-2 py-0.5 text-xs font-medium text-[#5B4236] ring-1 ring-[#EAD5C8]">
                   {activeTopic.timeComplexity}
                 </span>
               )}
               {activeTopic.spaceComplexity && (
-                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                <span className="inline-flex items-center rounded-md bg-[#FDF2EC] px-2 py-0.5 text-xs font-medium text-[#5B4236] ring-1 ring-[#EAD5C8]">
                   Space: {activeTopic.spaceComplexity}
                 </span>
               )}
@@ -419,25 +415,25 @@ export function VisualStagePane({
           )}
         </div>
 
-        <h2 className="mt-2.5 text-xl font-bold tracking-tight text-slate-900">
+        <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-[#2C1B14]">
           {activeTopic.title}
         </h2>
-        <p className="mt-1 text-sm text-slate-600">{activeTopic.subtitle}</p>
+        <p className="mt-1 text-sm text-[#6E5347]">{activeTopic.subtitle}</p>
       </div>
 
       {/* Problem Statement */}
       <section aria-labelledby="active-problem-heading">
         <h3
           id="active-problem-heading"
-          className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase"
+          className="mb-2 text-xs font-bold tracking-wider text-[#6E5347] uppercase"
         >
           Active Practice Problem
         </h3>
-        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-sm leading-relaxed text-slate-800">
+        <div className="rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-3.5 text-sm leading-relaxed text-[#2C1B14]">
           {activeTopic.practiceQuestion}
         </div>
         {activeTopic.formula && (
-          <p className="mt-2 rounded-lg bg-slate-50 px-3 py-1.5 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
+          <p className="mt-2 rounded-lg bg-[#FFF5F0] px-3 py-1.5 font-mono text-xs text-[#5B4236] ring-1 ring-[#EAD5C8]">
             Formula: {activeTopic.formula}
           </p>
         )}
@@ -448,7 +444,7 @@ export function VisualStagePane({
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <h3
             id="algovision-stage-heading"
-            className="text-xs font-semibold tracking-wider text-slate-500 uppercase"
+            className="text-xs font-bold tracking-wider text-[#6E5347] uppercase"
           >
             AlgoVision Visual Stage
           </h3>
@@ -457,7 +453,7 @@ export function VisualStagePane({
               Playback Unlocked
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F9E6DC] px-2.5 py-0.5 text-[11px] font-semibold text-[#6E5347]">
               <LockBadgeIcon />
               Spoiler Guard Active
             </span>
@@ -474,8 +470,8 @@ export function VisualStagePane({
                 activeStep={null}
               />
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
-                <p className="font-semibold text-slate-800">
+              <div className="rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-4 text-xs leading-relaxed text-[#5B4236]">
+                <p className="font-semibold text-[#2C1B14]">
                   Initial Problem State Ready
                 </p>
                 <p className="mt-1">
@@ -485,7 +481,7 @@ export function VisualStagePane({
               </div>
             )}
 
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-medium text-amber-900">
               <LockBadgeIcon />
               <span>
                 Complete your 3-turn attempt or click{" "}
@@ -502,7 +498,7 @@ export function VisualStagePane({
               onSelectArrayIndex={handleTileSelect}
             />
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="rounded-xl border border-[#EAD5C8] bg-[#FDF2EC] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <button
@@ -512,7 +508,7 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex((prev) => Math.max(0, prev - 1));
                     }}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -525,7 +521,7 @@ export function VisualStagePane({
                       }
                       setIsPlaying((prev) => !prev);
                     }}
-                    className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-lg bg-[#D96B43] px-3 py-1 text-xs font-semibold text-white hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isPlaying ? "Pause" : "Play"}
                   </button>
@@ -538,7 +534,7 @@ export function VisualStagePane({
                         Math.min(totalSteps - 1, prev + 1)
                       );
                     }}
-                    className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -548,13 +544,13 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex(0);
                     }}
-                    className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                    className="cursor-pointer rounded-lg border border-[#EAD5C8] bg-white px-2.5 py-1 text-xs font-medium text-[#5B4236] hover:bg-[#F9E6DC]"
                   >
                     Reset
                   </button>
                 </div>
 
-                <span className="font-mono text-xs font-semibold text-slate-700">
+                <span className="font-mono text-xs font-semibold text-[#2C1B14]">
                   Step {stepIndex + 1} / {totalSteps}
                 </span>
               </div>
@@ -574,7 +570,7 @@ export function VisualStagePane({
                       setIsPlaying(false);
                       setStepIndex(Number(e.target.value));
                     }}
-                    className="h-1.5 w-full cursor-pointer accent-indigo-600"
+                    className="h-1.5 w-full cursor-pointer accent-[#D96B43]"
                   />
                 </div>
               )}
@@ -587,16 +583,16 @@ export function VisualStagePane({
       <section aria-labelledby="learning-notes-heading">
         <h3
           id="learning-notes-heading"
-          className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase"
+          className="mb-2 text-xs font-bold tracking-wider text-[#6E5347] uppercase"
         >
           Study Notes
         </h3>
-        <ul className="space-y-1.5 text-sm leading-relaxed text-slate-700">
+        <ul className="space-y-1.5 text-sm leading-relaxed text-[#5B4236]">
           {activeTopic.learningNotes.map((note, idx) => (
             <li key={idx} className="flex items-start gap-2">
               <span
                 aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D96B43]"
               />
               <span>{note}</span>
             </li>
@@ -609,7 +605,7 @@ export function VisualStagePane({
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <h3
             id="checkpoints-heading"
-            className="text-xs font-semibold tracking-wider text-slate-500 uppercase"
+            className="text-xs font-bold tracking-wider text-[#6E5347] uppercase"
           >
             Checkpoint Self-Check
           </h3>
@@ -627,7 +623,7 @@ export function VisualStagePane({
                 className={`rounded-xl border p-3 transition-all duration-300 ${
                   isMatched
                     ? "border-emerald-300 bg-emerald-50/70 shadow-2xs"
-                    : "border-slate-200 bg-slate-50/70"
+                    : "border-[#EAD5C8] bg-[#FFF5F0]"
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -638,7 +634,7 @@ export function VisualStagePane({
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <p
                         className={`text-sm font-semibold transition-colors ${
-                          isMatched ? "text-emerald-950" : "text-slate-900"
+                          isMatched ? "text-emerald-950" : "text-[#2C1B14]"
                         }`}
                       >
                         {idx + 1}. {cp.title}
@@ -647,13 +643,13 @@ export function VisualStagePane({
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           isMatched
                             ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-200/70 text-slate-600"
+                            : "bg-[#F9E6DC] text-[#6E5347]"
                         }`}
                       >
                         {isMatched ? "Covered" : "Pending"}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#6E5347]">
                       {cp.description}
                     </p>
                   </div>

@@ -22,13 +22,13 @@ const LABEL_BADGE_STYLES: Record<UnderstandingLabel, string> = {
   "Demonstrated Understanding":
     "bg-emerald-100 text-emerald-900 border-emerald-300",
   Developing: "bg-amber-100 text-amber-900 border-amber-300",
-  "Getting Started": "bg-indigo-100 text-indigo-900 border-indigo-300",
+  "Getting Started": "bg-[#F9E6DC] text-[#C85B32] border-[#D9B8A6]",
 };
 
 const LABEL_ACCENT_STYLES: Record<UnderstandingLabel, string> = {
   "Demonstrated Understanding": "border-emerald-200 bg-emerald-50/50",
   Developing: "border-amber-200 bg-amber-50/40",
-  "Getting Started": "border-indigo-200 bg-indigo-50/40",
+  "Getting Started": "border-[#EAD5C8] bg-[#FDF2EC]",
 };
 
 export function SummaryCard({
@@ -84,7 +84,7 @@ export function SummaryCard({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <p className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
             Run Complete · Understanding Summary
           </p>
           <h3 id="understanding-summary-heading" className="sr-only">
@@ -107,7 +107,7 @@ export function SummaryCard({
       <div
         role="tablist"
         aria-label="Summary view tabs"
-        className="mt-4 inline-flex rounded-xl border border-slate-200 bg-white p-1"
+        className="mt-4 inline-flex rounded-xl border border-[#EAD5C8] bg-white p-1"
       >
         <button
           type="button"
@@ -116,8 +116,8 @@ export function SummaryCard({
           onClick={() => setActiveTab("assessment")}
           className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
             activeTab === "assessment"
-              ? "bg-slate-900 text-white shadow-2xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#2C1B14] text-white shadow-2xs"
+              : "text-[#6E5347] hover:text-[#2C1B14]"
           }`}
         >
           Assessment &amp; Next Step
@@ -129,8 +129,8 @@ export function SummaryCard({
           onClick={() => setActiveTab("walkthrough")}
           className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
             activeTab === "walkthrough"
-              ? "bg-slate-900 text-white shadow-2xs"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#2C1B14] text-white shadow-2xs"
+              : "text-[#6E5347] hover:text-[#2C1B14]"
           }`}
         >
           Visual Step Walkthrough
@@ -140,18 +140,18 @@ export function SummaryCard({
       {/* Tab Content */}
       {activeTab === "assessment" ? (
         <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-            <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <div className="rounded-xl border border-[#EAD5C8] bg-white p-4">
+            <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
               Evidence-Based Assessment
             </h4>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+            <p className="mt-1.5 text-sm leading-relaxed text-[#2C1B14]">
               {summary.explanation}
             </p>
           </div>
 
           {summary.workedSolutionRevealed && (
-            <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-              <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+            <div className="rounded-xl border border-[#EAD5C8] bg-white p-4">
+              <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
                 Worked Reference Solution
               </h4>
 
@@ -160,7 +160,7 @@ export function SummaryCard({
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
+                        <tr className="border-b border-[#EAD5C8] text-[#6E5347]">
                           <th className="py-2 pr-3 font-semibold">Iter</th>
                           <th className="py-2 pr-3 font-semibold">low</th>
                           <th className="py-2 pr-3 font-semibold">high</th>
@@ -171,7 +171,7 @@ export function SummaryCard({
                           <th className="py-2 font-semibold">Decision</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 font-mono text-slate-800">
+                      <tbody className="divide-y divide-[#F3E2D8] font-mono text-[#2C1B14]">
                         {activeTopic.referenceIterations?.map((step) => (
                           <tr key={step.iteration}>
                             <td className="py-2 pr-3 font-semibold">
@@ -179,11 +179,11 @@ export function SummaryCard({
                             </td>
                             <td className="py-2 pr-3">{step.low}</td>
                             <td className="py-2 pr-3">{step.high}</td>
-                            <td className="py-2 pr-3 font-bold text-amber-700">
+                            <td className="py-2 pr-3 font-bold text-[#C85B32]">
                               {step.mid}
                             </td>
                             <td className="py-2 pr-3">{step.value}</td>
-                            <td className="py-2 font-sans text-slate-700">
+                            <td className="py-2 font-sans text-[#5B4236]">
                               {step.decision}
                             </td>
                           </tr>
@@ -191,8 +191,8 @@ export function SummaryCard({
                       </tbody>
                     </table>
                   </div>
-                  <p className="mt-3 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">
+                  <p className="mt-3 text-xs text-[#6E5347]">
+                    <span className="font-semibold text-[#2C1B14]">
                       Trace Summary:
                     </span>{" "}
                     <code className="font-mono">mid</code> sequence{" "}
@@ -209,28 +209,28 @@ export function SummaryCard({
                   </p>
                 </>
               ) : (
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#2C1B14]">
                   {activeTopic.referenceSolution}
                 </p>
               )}
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-200/80 bg-white p-4">
-            <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <div className="rounded-xl border border-[#EAD5C8] bg-white p-4">
+            <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
               Recommended Next Step
             </h4>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+            <p className="mt-1.5 text-sm leading-relaxed text-[#2C1B14]">
               {summary.nextStep}
             </p>
           </div>
         </div>
       ) : (
-        <div className="mt-4 space-y-3 rounded-xl border border-slate-200/80 bg-white p-4">
+        <div className="mt-4 space-y-3 rounded-xl border border-[#EAD5C8] bg-white p-4">
           {visualSteps.length > 0 ? (
             <>
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
                   Step {walkthroughStep + 1} of {visualSteps.length}
                 </h4>
                 <div className="flex items-center gap-1.5">
@@ -240,7 +240,7 @@ export function SummaryCard({
                     onClick={() =>
                       setWalkthroughStep((prev) => Math.max(0, prev - 1))
                     }
-                    className="cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-md border border-[#EAD5C8] bg-[#FDF2EC] px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Prev
                   </button>
@@ -252,7 +252,7 @@ export function SummaryCard({
                         Math.min(visualSteps.length - 1, prev + 1)
                       )
                     }
-                    className="cursor-pointer rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="cursor-pointer rounded-md border border-[#EAD5C8] bg-[#FDF2EC] px-2.5 py-1 text-xs font-semibold text-[#2C1B14] hover:bg-[#F9E6DC] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Next
                   </button>
@@ -267,7 +267,7 @@ export function SummaryCard({
               )}
             </>
           ) : (
-            <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
+            <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#5B4236]">
               {activeTopic.referenceSolution}
             </p>
           )}
@@ -279,14 +279,14 @@ export function SummaryCard({
         <button
           type="button"
           onClick={() => void handleCopySummary()}
-          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-[#D96B43] bg-white px-4 py-2.5 text-sm font-semibold text-[#C85B32] shadow-2xs transition hover:bg-[#FFF5F0] focus:outline-none focus:ring-2 focus:ring-[#D96B43]"
         >
           {copied ? "Copied!" : "Copy Summary"}
         </button>
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+          className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2"
         >
           Start New Run
         </button>
