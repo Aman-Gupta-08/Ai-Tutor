@@ -80,7 +80,7 @@ export function TutorMessageList({
             }`}
           >
             <div
-              className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+              className={`min-w-0 max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 isLearner
                   ? "bg-[#2C1B14] text-[#FDF2EC]"
                   : isStudyFocusRedirect
@@ -108,7 +108,9 @@ export function TutorMessageList({
                   </span>
                 )}
               </div>
-              <p className="whitespace-pre-wrap">{message.content}</p>
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                {message.content}
+              </p>
               {isStudyFocusRedirect && (
                 <p className="mt-1.5 text-[11px] font-medium text-amber-800">
                   Study-Only Focus Rule: This turn did not use a hint.

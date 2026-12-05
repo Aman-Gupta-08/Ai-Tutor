@@ -44,6 +44,10 @@ export function SummaryCard({
   const [copied, setCopied] = useState(false);
 
   const visualSteps = activeTopic.visualSteps ?? [];
+  const safeStepIndex = Math.min(
+    walkthroughStep,
+    Math.max(0, visualSteps.length - 1)
+  );
   const iterations = activeTopic.referenceIterations;
   const isDemonstrated = summary.label === "Demonstrated Understanding";
 
@@ -75,7 +79,7 @@ export function SummaryCard({
   return (
     <section
       aria-labelledby="understanding-summary-heading"
-      className={`animate-celebrate mt-5 rounded-2xl border p-4 shadow-sm md:p-6 ${LABEL_ACCENT_STYLES[summary.label]}`}
+      className={`animate-celebrate mt-5 min-w-0 rounded-2xl border p-4 shadow-sm md:p-6 ${LABEL_ACCENT_STYLES[summary.label]}`}
     >
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div>
@@ -207,12 +211,12 @@ export function SummaryCard({
             <>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <h4 className="text-xs font-semibold tracking-wider text-[#6E5347] uppercase">
-                  Step {walkthroughStep + 1} of {visualSteps.length}
+                  Step {safeStepIndex + 1} of {visualSteps.length}
                 </h4>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5">
                   <button
                     type="button"
-                    disabled={walkthroughStep <= 0}
+                    disabled={safeStepIndex <= 0}
                     onClick={() =>
                       setWalkthroughStep((prev) => Math.max(0, prev - 1))
                     }
@@ -222,7 +226,7 @@ export function SummaryCard({
                   </button>
                   <button
                     type="button"
-                    disabled={walkthroughStep >= visualSteps.length - 1}
+                    disabled={safeStepIndex >= visualSteps.length - 1}
                     onClick={() =>
                       setWalkthroughStep((prev) =>
                         Math.min(visualSteps.length - 1, prev + 1)
@@ -235,10 +239,10 @@ export function SummaryCard({
                 </div>
               </div>
 
-              {visualSteps[walkthroughStep] && (
+              {visualSteps[safeStepIndex] && (
                 <VisualStepCanvas
                   activeTopic={activeTopic}
-                  step={visualSteps[walkthroughStep]}
+                  step={visualSteps[safeStepIndex]}
                 />
               )}
             </>

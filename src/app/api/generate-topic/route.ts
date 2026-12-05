@@ -7,6 +7,7 @@ import {
   parseCheckpoints,
   parseJsonBody,
   parseStringArray,
+  parseStructuredJsonObject,
   requireGeminiClient,
   resolveSubjectDomain,
   sanitizePromptTag,
@@ -268,11 +269,10 @@ function parseGeneratedStudyTopic(
   rawText: string | undefined,
   subject: SubjectDomain
 ): ConceptCardData {
-  if (!rawText || !rawText.trim()) {
-    throw new Error("Empty structured response from Gemini.");
-  }
-
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  const parsed = parseStructuredJsonObject(
+    rawText,
+    "Empty structured response from Gemini."
+  );
   const title =
     typeof parsed.title === "string" && parsed.title.trim()
       ? parsed.title.trim()

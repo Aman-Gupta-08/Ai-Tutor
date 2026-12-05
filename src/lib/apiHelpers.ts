@@ -51,14 +51,38 @@ export async function parseJsonBody<T>(
   request: Request
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   try {
-    const data = (await request.json()) as T;
-    return { ok: true, data };
+    const raw: unknown = await request.json();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return {
+        ok: false,
+        response: jsonError(
+          400,
+          "INVALID_JSON_OBJECT",
+          "Request body must be a JSON object."
+        ),
+      };
+    }
+    return { ok: true, data: raw as T };
   } catch {
     return {
       ok: false,
       response: jsonError(400, "INVALID_JSON", "Request body must be valid JSON."),
     };
   }
+}
+
+export function parseStructuredJsonObject(
+  rawText: string | undefined,
+  emptyMessage: string
+): Record<string, unknown> {
+  if (!rawText || !rawText.trim()) {
+    throw new Error(emptyMessage);
+  }
+  const parsed: unknown = JSON.parse(rawText);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Structured JSON response was not an object.");
+  }
+  return parsed as Record<string, unknown>;
 }
 
 export function requireGeminiClient(

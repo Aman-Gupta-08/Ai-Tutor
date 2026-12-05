@@ -7,6 +7,7 @@ import {
   parseCheckpoints,
   parseJsonBody,
   parseStringArray,
+  parseStructuredJsonObject,
   requireGeminiClient,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
@@ -102,11 +103,10 @@ function parseGeneratedCard(
   fallbackTitle: string,
   fallbackQuestion: string
 ): ConceptCardData {
-  if (!rawText || !rawText.trim()) {
-    throw new Error("Empty response from Gemini while generating Concept Card.");
-  }
-
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  const parsed = parseStructuredJsonObject(
+    rawText,
+    "Empty response from Gemini while generating Concept Card."
+  );
   const title =
     (typeof parsed.title === "string" && parsed.title.trim()) ||
     fallbackTitle ||

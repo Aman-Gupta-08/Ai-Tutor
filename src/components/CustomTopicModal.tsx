@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudyCrewAvatar } from "@/components/StudyCrewAvatar";
 import { buildCustomSubjectCard, SUBJECT_DOMAINS } from "@/lib/subjects";
 import type { ConceptCardData, SubjectDomain } from "@/lib/types";
@@ -31,6 +31,22 @@ export function CustomTopicModal({
   const [manualQuestion, setManualQuestion] = useState("");
   const [isGeneratingTopic, setIsGeneratingTopic] = useState(false);
   const [customModalError, setCustomModalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    setCustomModalError(null);
+
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape" && !isGeneratingTopic) {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isGeneratingTopic, onClose]);
 
   if (!isOpen) {
     return null;
@@ -114,11 +130,19 @@ export function CustomTopicModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="custom-study-modal-title"
+      onClick={() => {
+        if (!isGeneratingTopic) {
+          onClose();
+        }
+      }}
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs ${
         isWarm ? "bg-[#2C1B14]/50" : "bg-slate-900/40"
       }`}
     >
-      <div className={cardShellClass}>
+      <div
+        className={cardShellClass}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
             {!isWarm && <StudyCrewAvatar memberId="pixel" size="md" />}

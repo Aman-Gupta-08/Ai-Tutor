@@ -178,7 +178,7 @@ export function TutorChatPane({
     <section
       id="tutor-chat-pane"
       aria-label="Brainy Tutor Socratic Workspace"
-      className="flex flex-col rounded-2xl border border-[#EAD5C8] bg-white shadow-sm"
+      className="flex min-w-0 flex-col rounded-2xl border border-[#EAD5C8] bg-white shadow-sm"
     >
       <div className="space-y-3 border-b border-[#F3E2D8] p-4 md:px-6 md:py-4">
         <div

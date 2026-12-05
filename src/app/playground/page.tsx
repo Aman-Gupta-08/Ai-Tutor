@@ -256,10 +256,10 @@ export default function PlaygroundPage() {
               })}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
               <label
                 htmlFor="preset-topic-select"
-                className="text-xs font-semibold text-[#6E5347]"
+                className="shrink-0 text-xs font-semibold text-[#6E5347]"
               >
                 Preset:
               </label>
@@ -268,7 +268,7 @@ export default function PlaygroundPage() {
                 disabled={isTopicLocked}
                 value={isCustomActive ? "" : activeTopic.id}
                 onChange={(e) => handleSelectPresetId(e.target.value)}
-                className="min-h-12 max-w-xs rounded-xl border border-[#EAD5C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60"
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-[#EAD5C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#2C1B14] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60 sm:max-w-xs sm:flex-none"
               >
                 {isCustomActive && (
                   <option value="">Custom: {activeTopic.title}</option>
@@ -286,7 +286,7 @@ export default function PlaygroundPage() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
+          <div className="min-w-0">
             <VisualStagePane
               activeTopic={activeTopic}
               isCompleted={runState.isCompleted}
@@ -294,7 +294,7 @@ export default function PlaygroundPage() {
               messages={runState.messages}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <TutorChatPane
               activeTopic={activeTopic}
               tutorMode={tutorMode}

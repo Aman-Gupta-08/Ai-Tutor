@@ -6,6 +6,7 @@ import {
   parseConceptCard,
   parseJsonBody,
   parseStringArray,
+  parseStructuredJsonObject,
   requireGeminiClient,
   resolveSubjectDomain,
   sanitizePromptTag,
@@ -22,11 +23,13 @@ import {
 } from "@/lib/stateMachine";
 import { DEFAULT_SUBJECT_CARD } from "@/lib/subjects";
 import type {
+  ChatMessage,
   ConceptCardData,
   EvaluationStatus,
   GeminiTutorResponse,
   RunState,
   TutorAction,
+  VisualStep,
 } from "@/lib/types";
 
 export const maxDuration = 30;
@@ -126,7 +129,18 @@ function resolveActiveTopic(rawTopic: unknown): ConceptCardData | null {
   const subject = resolveSubjectDomain(rawObj.subject, defaultFallback);
 
   const visualSteps = Array.isArray(rawObj.visualSteps)
-    ? (rawObj.visualSteps as ConceptCardData["visualSteps"])
+    ? rawObj.visualSteps.filter(
+        (step): step is VisualStep =>
+          Boolean(
+            step &&
+              typeof step === "object" &&
+              typeof (step as VisualStep).title === "string" &&
+              typeof (step as VisualStep).description === "string" &&
+              (step as VisualStep).highlights &&
+              typeof (step as VisualStep).highlights === "object" &&
+              typeof (step as VisualStep).highlights.kind === "string"
+          )
+      )
     : parsed.visualSteps;
 
   return {
@@ -137,7 +151,7 @@ function resolveActiveTopic(rawTopic: unknown): ConceptCardData | null {
 }
 
 function parseRunState(raw: unknown): RunState | null {
-  if (!raw || typeof raw !== "object") {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return null;
   }
 
@@ -162,10 +176,24 @@ function parseRunState(raw: unknown): RunState | null {
     return null;
   }
 
-  const messages = Array.isArray(candidate.messages) ? candidate.messages : [];
+  const messages: ChatMessage[] = Array.isArray(candidate.messages)
+    ? candidate.messages.filter(
+        (msg): msg is ChatMessage =>
+          Boolean(
+            msg &&
+              typeof msg === "object" &&
+              typeof (msg as ChatMessage).id === "string" &&
+              ((msg as ChatMessage).role === "learner" ||
+                (msg as ChatMessage).role === "tutor") &&
+              typeof (msg as ChatMessage).content === "string"
+          )
+      )
+    : [];
   const isCompleted = Boolean(candidate.isCompleted);
   const summary =
-    candidate.summary && typeof candidate.summary === "object"
+    candidate.summary &&
+    typeof candidate.summary === "object" &&
+    !Array.isArray(candidate.summary)
       ? (candidate.summary as RunState["summary"])
       : null;
 
@@ -291,11 +319,10 @@ function buildUserPrompt(
 function parseGeminiTutorResponse(
   rawText: string | undefined
 ): GeminiTutorResponse {
-  if (!rawText || !rawText.trim()) {
-    throw new Error("Empty structured response from Gemini.");
-  }
-
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  const parsed = parseStructuredJsonObject(
+    rawText,
+    "Empty structured response from Gemini."
+  );
   const evaluation = VALID_EVALUATIONS.includes(
     parsed.evaluation as EvaluationStatus
   )

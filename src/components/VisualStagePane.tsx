@@ -104,7 +104,7 @@ export function VisualStagePane({
     <aside
       id="visual-stage-pane"
       aria-label="AlgoVision Stage and Study Context Card"
-      className="space-y-4 rounded-2xl border border-[#EAD5C8] bg-white p-4 shadow-sm md:space-y-5 md:p-6 lg:p-8"
+      className="min-w-0 space-y-4 rounded-2xl border border-[#EAD5C8] bg-white p-4 shadow-sm md:space-y-5 md:p-6 lg:p-8"
     >
       <div className="space-y-2 lg:hidden">
         <div
