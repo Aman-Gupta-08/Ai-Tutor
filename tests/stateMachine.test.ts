@@ -21,6 +21,7 @@ import {
 } from "../src/lib/conceptCard";
 import {
   advanceRunState,
+  advanceSimpleStudyState,
   createInitialRunState,
   isPlainShowSolutionRequest,
   isPromptInjection,
@@ -83,7 +84,7 @@ test("Scenario 2: Incorrect/partial -> Hint 1 -> Turn-2 correct -> Developing", 
   assert.equal(s1.turnCount, 1);
   assert.equal(s1.hintCount, 1);
   assert.equal(s1.isCompleted, false);
-  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 2");
+  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 3");
 
   const s2 = advanceRunState(
     s1,
@@ -117,7 +118,7 @@ test("Scenario 3: 3 incorrect/partial turns -> auto-reveal worked solution -> Ge
   );
   assert.equal(s1.turnCount, 1);
   assert.equal(s1.hintCount, 1);
-  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 2");
+  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 3");
 
   const s2 = advanceRunState(
     s1,
@@ -131,7 +132,7 @@ test("Scenario 3: 3 incorrect/partial turns -> auto-reveal worked solution -> Ge
   assert.equal(s2.turnCount, 2);
   assert.equal(s2.hintCount, 2);
   assert.equal(s2.clarificationUsed, false);
-  assert.equal(s2.messages[3].actionBadge, "Hint 2 of 2");
+  assert.equal(s2.messages[3].actionBadge, "Hint 2 of 3");
 
   const s3 = advanceRunState(
     s2,
@@ -336,7 +337,7 @@ test("Universal Study Mode: presets enforce identical 3-turn/2-hint rules and re
   );
   assert.equal(h1.turnCount, 1);
   assert.equal(h1.hintCount, 1);
-  assert.equal(h1.messages[1].actionBadge, "Hint 1 of 2");
+  assert.equal(h1.messages[1].actionBadge, "Hint 1 of 3");
 
   const h2 = advanceRunState(
     h1,
@@ -371,7 +372,7 @@ test("Edge cases: premature reveal_solution override blocked & Turn-3 redirect c
   assert.equal(s1.isCompleted, false);
   assert.equal(s1.turnCount, 1);
   assert.equal(s1.hintCount, 1);
-  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 2");
+  assert.equal(s1.messages[1].actionBadge, "Hint 1 of 3");
 
   // Turn 2 empty message -> redirect without spending a hint
   const s2 = advanceRunState(s1, "   ", false);
@@ -457,4 +458,51 @@ test("Whiteboard actions sanitize out-of-range indices and prevent spoilers mid-
   );
   assert.equal(parsed.length, 1);
   assert.equal(parsed[0].type, "writeEquation");
+});
+
+test("Simple 4-action Whiteboard state machine: 3 hints -> auto-reveal & topic focus guardrail", () => {
+  const s0 = createInitialRunState("solve");
+
+  // Off-topic input never consumes a hint
+  const redirected = advanceSimpleStudyState({
+    currentState: s0,
+    learnerMessage: "tell me a joke about movies",
+  });
+  assert.equal(redirected.hintsUsed, 0);
+  assert.equal(redirected.isCompleted, false);
+  assert.match(redirected.messages[1].content, /Please stay focused on your topic/i);
+
+  // Incorrect attempts increment hintsUsed: 1 -> 2 -> 3 -> auto-reveal on unsolved after 3 hints
+  const h1 = advanceSimpleStudyState({
+    currentState: redirected,
+    learnerMessage: "Guess 1",
+    evaluation: "incorrect",
+  });
+  assert.equal(h1.hintsUsed, 1);
+  assert.equal(h1.isCompleted, false);
+
+  const h2 = advanceSimpleStudyState({
+    currentState: h1,
+    learnerMessage: "Guess 2",
+    evaluation: "partial",
+  });
+  assert.equal(h2.hintsUsed, 2);
+  assert.equal(h2.isCompleted, false);
+
+  const h3 = advanceSimpleStudyState({
+    currentState: h2,
+    learnerMessage: "Guess 3",
+    evaluation: "incorrect",
+  });
+  assert.equal(h3.hintsUsed, 3);
+  assert.equal(h3.isCompleted, false);
+
+  const revealed = advanceSimpleStudyState({
+    currentState: h3,
+    learnerMessage: "Guess 4",
+    evaluation: "incorrect",
+  });
+  assert.equal(revealed.autoRevealed, true);
+  assert.equal(revealed.isCompleted, true);
+  assert.ok(revealed.whiteboard && revealed.whiteboard.steps.length > 0);
 });

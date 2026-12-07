@@ -1,3 +1,26 @@
+export type StudyActionMode = "explain" | "quiz" | "solve" | "similar";
+
+export type WhiteboardMode =
+  | "diagram"
+  | "code_trace"
+  | "formula"
+  | "concept_map";
+
+export interface WhiteboardStep {
+  stepNumber: number;
+  heading: string;
+  visualBox: string;
+  explanation: string;
+}
+
+export interface WhiteboardData {
+  title: string;
+  subject: string;
+  mode: WhiteboardMode;
+  steps: readonly WhiteboardStep[];
+  finalTakeaway: string;
+}
+
 export type UnderstandingLabel =
   | "Demonstrated Understanding"
   | "Developing"
@@ -8,6 +31,7 @@ export type TutorAction =
   | "clarify"
   | "hint_1"
   | "hint_2"
+  | "hint_3"
   | "reveal_solution"
   | "redirect";
 
@@ -80,13 +104,18 @@ export interface RunSummary {
   explanation: string;
   nextStep: string;
   workedSolutionRevealed: boolean;
+  autoRevealed?: boolean;
 }
 
 export interface RunState {
   turnCount: number; // 0 to 3
-  hintCount: number; // 0 to 2 (max 1 if clarificationUsed is true)
+  hintCount: number; // 0 to 3
+  hintsUsed?: number; // Slice 1 alias tracking 0..3 progressive hints
   clarificationUsed: boolean; // true only if Turn 1 used a neutral clarification
   isCompleted: boolean;
+  autoRevealed?: boolean;
+  activeAction?: StudyActionMode;
+  whiteboard?: WhiteboardData | null;
   messages: ChatMessage[];
   summary: RunSummary | null;
 }
@@ -99,6 +128,8 @@ export interface GeminiTutorResponse {
   summary_explanation: string;
   next_step_recommendation: string;
   board_actions?: WhiteboardAction[];
+  whiteboard?: WhiteboardData;
+  similar_question?: string;
 }
 
 export type WhiteboardAnchor =
@@ -149,6 +180,7 @@ export interface ConceptCardData {
   checkpoints: readonly ConceptCheckpoint[];
   referenceSolution: string;
   visualSteps?: readonly VisualStep[];
+  whiteboard?: WhiteboardData;
   starterPrompt?: string;
   // Optional structured Binary Search metadata for array/table rendering
   formula?: string;
