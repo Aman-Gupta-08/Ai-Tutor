@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GeminiKeyModal } from "@/components/GeminiKeyModal";
 import { StudyCoachPane } from "@/components/StudyCoachPane";
 import { WhiteboardPane } from "@/components/WhiteboardPane";
+import { useHybridStudySync } from "@/hooks/useHybridStudySync";
 import {
   buildGeminiRequestHeaders,
   getStoredGeminiKey,
@@ -16,7 +17,6 @@ import {
 import {
   buildCustomSubjectCard,
   buildWhiteboardFromCard,
-  DEFAULT_SUBJECT_CARD,
   getDefaultExampleForSubject,
   SUBJECT_DOMAINS,
   SUBJECT_PRESETS,
@@ -37,14 +37,6 @@ const SUBJECT_PILLS: readonly Exclude<SubjectDomain, "Custom Notes">[] = [
   "History",
   "Geography",
 ];
-
-const STUDENT_SESSION_STORAGE_KEY = "studyforge_student_session";
-
-interface StoredStudentSession {
-  name?: string;
-  preferredSubject?: Exclude<SubjectDomain, "Custom Notes">;
-  isGuest?: boolean;
-}
 
 interface TutorEndpointResponse {
   success: boolean;
@@ -76,39 +68,29 @@ function isExplainMeCommand(text: string): boolean {
   );
 }
 
-function resolveSubjectFromInput(
-  candidate: string | null | undefined
-): Exclude<SubjectDomain, "Custom Notes"> | null {
-  if (!candidate) {
-    return null;
-  }
-  return (
-    SUBJECT_PILLS.find(
-      (subj) => subj.toLowerCase() === candidate.trim().toLowerCase()
-    ) ?? null
-  );
-}
-
 export default function StudyWorkspacePage() {
-  const [studentName, setStudentName] = useState<string>("Learner");
-  const [isGuestSession, setIsGuestSession] = useState<boolean>(true);
+  const {
+    studentProfile,
+    selectedSubject,
+    setSelectedSubject,
+    activeTopic,
+    setActiveTopic,
+    userNotes,
+    setUserNotes,
+    runState,
+    setRunState,
+    whiteboardData,
+    setWhiteboardData,
+    isWhiteboardOpen,
+    setIsWhiteboardOpen,
+    isAiGeneratedBoard,
+    setIsAiGeneratedBoard,
+    customTopics,
+    registerCustomTopic,
+    syncStatus,
+    logoutAndSync,
+  } = useHybridStudySync();
 
-  const [selectedSubject, setSelectedSubject] =
-    useState<SubjectDomain>("DSA & Coding");
-  const [activeTopic, setActiveTopic] =
-    useState<ConceptCardData>(DEFAULT_SUBJECT_CARD);
-  const [userNotes, setUserNotes] = useState("");
-  const [runState, setRunState] = useState<RunState>(() =>
-    createInitialRunState("solve")
-  );
-  const [whiteboardData, setWhiteboardData] = useState<WhiteboardData | null>(
-    () =>
-      DEFAULT_SUBJECT_CARD.whiteboard ??
-      buildWhiteboardFromCard(DEFAULT_SUBJECT_CARD)
-  );
-  // Whiteboard stays immediately open on every subject so learners always see visual step graphics
-  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(true);
-  const [isAiGeneratedBoard, setIsAiGeneratedBoard] = useState(false);
   const [whiteboardPulse, setWhiteboardPulse] = useState(0);
 
   const [draftMessage, setDraftMessage] = useState("");
@@ -130,45 +112,13 @@ export default function StudyWorkspacePage() {
   const [isCreatingTopic, setIsCreatingTopic] = useState(false);
   const [addModalError, setAddModalError] = useState<string | null>(null);
 
-  // Optional Gemini key modal
+  // Optional GroqCloud key modal
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
   const [hasPersonalKey, setHasPersonalKey] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     setHasPersonalKey(Boolean(getStoredGeminiKey()));
-
-    let preferredFromStorage: Exclude<SubjectDomain, "Custom Notes"> | null =
-      null;
-
-    try {
-      const raw = window.localStorage.getItem(STUDENT_SESSION_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoredStudentSession;
-        if (parsed.name?.trim()) {
-          setStudentName(parsed.name.trim());
-        }
-        setIsGuestSession(Boolean(parsed.isGuest));
-        preferredFromStorage = resolveSubjectFromInput(parsed.preferredSubject);
-      }
-    } catch {
-      // Ignore storage access issues
-    }
-
-    const querySubject = resolveSubjectFromInput(
-      new URLSearchParams(window.location.search).get("subject")
-    );
-    const initialSubject = querySubject ?? preferredFromStorage;
-
-    if (initialSubject && initialSubject !== "DSA & Coding") {
-      setSelectedSubject(initialSubject);
-      const defaultTopic = getDefaultExampleForSubject(initialSubject);
-      setActiveTopic(defaultTopic);
-      setWhiteboardData(
-        defaultTopic.whiteboard ?? buildWhiteboardFromCard(defaultTopic)
-      );
-      setIsAiGeneratedBoard(false);
-      setIsWhiteboardOpen(true);
-    }
   }, []);
 
   const subjectExamples = useMemo(
@@ -357,6 +307,7 @@ export default function StudyWorkspacePage() {
       }
 
       setSelectedSubject(newSubject);
+      registerCustomTopic(payload.data.studyTopic, newTopicNotes.trim());
       loadTopicIntoWorkspace(payload.data.studyTopic, {
         notes: newTopicNotes.trim(),
         openWhiteboard: true,
@@ -386,6 +337,7 @@ export default function StudyWorkspacePage() {
       subject: newSubject,
     });
     setSelectedSubject(newSubject);
+    registerCustomTopic(card, newTopicNotes.trim());
     loadTopicIntoWorkspace(card, {
       notes: newTopicNotes.trim(),
       openWhiteboard: true,
@@ -500,16 +452,25 @@ export default function StudyWorkspacePage() {
             </div>
           </div>
 
-          {/* Subtle Session + Example Presets + Key Row */}
+          {/* Subtle Session + Example Presets + Sync + Log Out Row */}
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#D7E8E0]/60 pt-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5EF] px-2.5 py-0.5 font-bold text-[#133A2C]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#247A57]" />
-                {isGuestSession
-                  ? studentName === "Learner" || studentName === "Guest Learner"
+                {studentProfile.isGuest
+                  ? studentProfile.name === "Learner" ||
+                    studentProfile.name === "Guest Learner"
                     ? "Guest Sandbox"
-                    : `Guest · ${studentName}`
-                  : `Hi, ${studentName}`}
+                    : `Guest · ${studentProfile.name}`
+                  : `Hi, ${studentProfile.name}`}
+              </span>
+
+              <span className="rounded-full border border-[#D7E8E0] bg-[#F3F9F6] px-2.5 py-0.5 font-semibold text-[#4B6158]">
+                {syncStatus === "syncing"
+                  ? "Syncing..."
+                  : syncStatus === "synced"
+                    ? "Synced to Cloud"
+                    : "Saved Locally"}
               </span>
 
               {subjectExamples.length > 1 && (
@@ -539,18 +500,40 @@ export default function StudyWorkspacePage() {
                   ))}
                 </div>
               )}
+
+              {customTopics.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#4B6158]">
+                    My Topics:
+                  </span>
+                  {customTopics.slice(0, 4).map((entry) => (
+                    <button
+                      key={entry.topic.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubject(
+                          entry.topic.subject ?? "Custom Notes"
+                        );
+                        loadTopicIntoWorkspace(entry.topic, {
+                          notes: entry.userNotes,
+                          openWhiteboard: true,
+                          aiGenerated: true,
+                        });
+                      }}
+                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition ${
+                        activeTopic.id === entry.topic.id
+                          ? "border-[#133A2C] bg-[#133A2C] text-white"
+                          : "border-[#D7E8E0] bg-white text-[#14241E] hover:bg-[#EDF6F2]"
+                      }`}
+                    >
+                      {entry.topic.title.slice(0, 26)}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link
-                href="/login"
-                className="font-bold text-[#4B6158] hover:text-[#133A2C]"
-              >
-                {isGuestSession ? "Sign In" : "Switch Profile"}
-              </Link>
-              <span className="text-[#D7E8E0]" aria-hidden="true">
-                |
-              </span>
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsKeyModalOpen(true)}
@@ -561,6 +544,20 @@ export default function StudyWorkspacePage() {
                 }`}
               >
                 {hasPersonalKey ? "Personal Key Active" : "GroqCloud API Key"}
+              </button>
+              <span className="text-[#D7E8E0]" aria-hidden="true">
+                |
+              </span>
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={() => {
+                  setIsLoggingOut(true);
+                  void logoutAndSync("/login");
+                }}
+                className="cursor-pointer font-bold text-[#133A2C] transition hover:text-[#247A57] disabled:opacity-50"
+              >
+                {isLoggingOut ? "Syncing..." : "Log Out"}
               </button>
             </div>
           </div>

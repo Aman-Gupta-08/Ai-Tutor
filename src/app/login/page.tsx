@@ -16,15 +16,37 @@ const STARTING_SUBJECTS: readonly Exclude<SubjectDomain, "Custom Notes">[] = [
 ];
 
 const STUDENT_SESSION_STORAGE_KEY = "studyforge_student_session";
+const GUEST_ID_STORAGE_KEY = "studyforge_guest_id";
 
 type AuthMode = "signup" | "signin";
 
 interface StoredStudentSession {
+  userId?: string;
   name: string;
   email: string;
   preferredSubject: Exclude<SubjectDomain, "Custom Notes">;
   isGuest: boolean;
   updatedAt: string;
+}
+
+function getOrCreateGuestUserId(): string {
+  if (typeof window === "undefined") {
+    return "guest_local";
+  }
+  try {
+    const existing = window.localStorage.getItem(GUEST_ID_STORAGE_KEY)?.trim();
+    if (existing) {
+      return existing;
+    }
+    const generated =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `guest_${crypto.randomUUID()}`
+        : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    window.localStorage.setItem(GUEST_ID_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return "guest_local";
+  }
 }
 
 interface FormErrors {
@@ -192,10 +214,12 @@ export default function LoginOnboardingPage() {
 
     setIsSubmitting(true);
     const resolvedName = deriveGreetingName(name, email);
+    const cleanedEmail = email.trim();
 
     saveStudentSession({
+      userId: cleanedEmail.toLowerCase(),
       name: resolvedName,
-      email: email.trim(),
+      email: cleanedEmail,
       preferredSubject,
       isGuest: false,
       updatedAt: new Date().toISOString(),
@@ -207,6 +231,7 @@ export default function LoginOnboardingPage() {
   function handleContinueAsGuest() {
     setIsSubmitting(true);
     saveStudentSession({
+      userId: getOrCreateGuestUserId(),
       name: name.trim() || "Guest Learner",
       email: "",
       preferredSubject,

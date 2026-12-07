@@ -1,33 +1,52 @@
-# The AI Learning Companion — Teach, Don't Tell
+# StudyForge AI — Interactive Whiteboard & 3-Hint Socratic Tutor
 
-A Socratic AI tutor for tracing **Binary Search** on a sorted array (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`). Instead of dumping answers, the tutor diagnoses reasoning against a closed-world Concept Card and enforces strict pedagogical guardrails in application code.
-
----
-
-## Project Description (<=150 words)
-
-The AI Learning Companion is a Socratic AI tutor built on a **Teach, Don't Tell** philosophy for tracing Binary Search (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`). A persistent left-pane Concept Card displays the array with zero-based indices, midpoint formula (`mid = Math.floor((low + high) / 2)`), learning notes, and five required checkpoints. In the right workspace, learners explain their reasoning across a deterministic three-turn loop. Server-side application code—not prompts alone—enforces turn caps, at most one Turn-1 neutral clarification, up to two progressive hints, prompt-injection and off-topic redirects, and explicit "Show Solution" triggers. Powered by Gemini Structured JSON Output (`@google/genai`), the tutor concludes every run with an evidence-based understanding label (`Demonstrated Understanding`, `Developing`, or `Getting Started`), one concrete next step, and a clean "Start New Run" reset.
+**StudyForge AI** is a study platform built around a **Teach, Don't Tell** philosophy across **7+ Core Subjects** (`DSA & Coding`, `Mathematics`, `Physics`, `Chemistry`, `Biology`, `History`, `Geography`) and **Custom Topic + Notes**. Learners step through interactive graph-paper Whiteboard visuals, test their own answers with a 3-Hint Auto-Reveal Socratic Coach, generate quiz and related pattern questions, and keep progress synced across `localStorage` and Supabase.
 
 ---
 
-## Purpose & Key Features
+## Core Architecture & Features
 
-- **Persistent Concept Card (`src/components/ConceptCardPane.tsx`):** Keeps the sorted array (with zero-based index labels), target `31`, midpoint formula, complexity notes (`O(log n)` time, `O(1)` space), and 5 explanation checkpoints visible at all times.
-- **Strict 3-Turn Pedagogical State Machine (`src/lib/stateMachine.ts`):**
-  - Maximum 3 turns per run (`turnCount` increments on every submission, including empty, off-topic, and injection attempts).
-  - At most 1 neutral clarifying question allowed on Turn 1 only (when used, caps total hints for that run at 1 instead of 2).
-  - Up to 2 progressive hints (`Hint 1` -> `Hint 2`) for incorrect or partial attempts.
-  - Immediate solution reveal on explicit **"Show Solution"** button click or plain-text request, assigning `Getting Started`.
-  - Automatic worked solution reveal after Turn 3 if still unsolved, assigning `Getting Started`.
-- **Prompt-Injection & Off-Topic Guardrails:** Rejects jailbreaks disguised as solution requests, isolates untrusted input inside `<learner_input>...</learner_input>`, redirects off-topic/empty/injection turns without incrementing `hintCount`, and never leaks system prompts or `GEMINI_API_KEY`.
-- **Evidence-Based Summary & Clean Reset (`src/components/SummaryCard.tsx`):** Displays `Demonstrated Understanding`, `Developing`, or `Getting Started`, an evidence-based explanation (never arbitrary percentages), the 3-iteration reference table when revealed, one next-step recommendation, and a **"Start New Run"** reset button.
+- **Editorial Landing & Zero-Friction Onboarding (`src/app/page.tsx`, `src/app/login/page.tsx`):**
+  - Centered StudyFetch-inspired editorial landing page with live Binary Search step preview, interactive 5-tab feature showcase, research metrics, FAQ accordion, and split-screen onboarding with instant Guest Sandbox access.
+- **Interactive Multi-Subject Whiteboard (`src/components/WhiteboardPane.tsx`, `src/components/SubjectWhiteboardVisualizer.tsx`):**
+  - Graph-paper Whiteboard canvas (`sf-graph-grid`) with graphical array pointer traces, LIFO stack frames, quadratic equation/parabola plots, free-body force diagrams, stoichiometry reaction chambers, cellular/era stage maps, and mountain rain-shadow cross-sections.
+- **Socratic 3-Hint Auto-Reveal & Topic-Focus Guardrail (`src/components/StudyCoachPane.tsx`, `src/lib/stateMachine.ts`):**
+  - Supports **Explain Me**, **Quiz Me**, **Similar Question**, and **Hint (`0/3` → `3/3`)** flows.
+  - Progressive hints guide reasoning before Hint 3 automatically reveals the complete worked breakdown onto the Whiteboard.
+  - Strict study-only focus guardrails redirect off-topic/jailbreak prompts without consuming any hints.
+- **GroqCloud Server AI Integration (`src/lib/apiHelpers.ts`, `src/app/api/*`):**
+  - Uses GroqCloud (`openai/gpt-oss-120b` default, overridable via `GROQ_MODEL`) strictly on the server via `/api/tutor`, `/api/topic-tools`, `/api/generate-card`, `/api/generate-topic`, and `/api/groq/validate`.
+- **Hybrid `localStorage` + Supabase Sync (`src/hooks/useHybridStudySync.ts`, `src/lib/supabaseAdmin.ts`, `src/app/api/sync-study/route.ts`):**
+  - Writes active topics, pasted notes, Whiteboard steps, and hint counts to hydration-safe `localStorage` immediately for instant UI responsiveness.
+  - Syncs unsynced changes automatically to PostgreSQL (`public.user_study_data`) when clicking **Log Out** (`logoutAndSync()`) or when switching/closing tabs (`visibilitychange` / `pagehide` using `keepalive: true` and `navigator.sendBeacon`).
+
+---
 
 ## Tech Stack
 
-- **Framework:** Next.js (App Router), React, TypeScript
+- **Framework:** Next.js 16 (App Router), React 19, TypeScript
 - **Styling:** Tailwind CSS v4
-- **AI SDK:** `@google/genai` (Structured JSON Output via `responseMimeType: "application/json"` and `responseSchema`, defaulting to `gemini-2.5-flash` with `GEMINI_MODEL` override)
+- **AI Inference:** GroqCloud Chat Completions API (`openai/gpt-oss-120b` JSON object mode)
+- **Database & Sync:** PostgreSQL via `@supabase/supabase-js` (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`, server-side only)
 - **Testing:** Node.js built-in test runner (`node --test`)
+
+---
+
+## Supabase Database & GitHub Integration Setup
+
+PostgreSQL schema migrations are version-controlled under [`supabase/migrations/`](./supabase/migrations/):
+
+- [`supabase/migrations/20261207000000_create_user_study_data.sql`](./supabase/migrations/20261207000000_create_user_study_data.sql) creates `public.user_study_data` (`user_id`, `email`, `custom_topics`, `active_session`, `updated_at`) and enables Row Level Security (RLS).
+
+### Automatic Schema Migrations via Supabase GitHub Integration
+
+1. Open your project in the **Supabase Dashboard**.
+2. Go to **Project Settings -> Integrations -> GitHub**.
+3. Connect this GitHub repository and select **`main`** as the production branch.
+4. Ensure automatic branching/deployment is enabled—whenever new files in `supabase/migrations/*.sql` are pushed to `main`, Supabase automatically runs and applies the pending SQL migrations to your database.
+5. Copy your project's **Project URL** (`SUPABASE_URL`) and server **Secret Key** (`SUPABASE_SECRET_KEY`, never expose with `NEXT_PUBLIC_`) into `.env.local` and your Vercel Environment Variables.
+
+---
 
 ## Local Setup
 
@@ -35,15 +54,18 @@ The AI Learning Companion is a Socratic AI tutor built on a **Teach, Don't Tell*
    ```bash
    npm install
    ```
-2. Create `.env.local` from `.env.example` and add your Gemini API key (keep it strictly server-side; never use `NEXT_PUBLIC_`):
+2. Create `.env.local` from `.env.example`:
    ```bash
    cp .env.example .env.local
    ```
-   Set:
+   Configure:
    ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   # Optional: override default gemini-2.5-flash
-   GEMINI_MODEL=gemini-2.5-flash
+   GROQ_API_KEY=your_groq_api_key_here
+   GROQ_MODEL=openai/gpt-oss-120b
+
+   # Optional: enable Supabase cloud persistence alongside localStorage
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_SECRET_KEY=your_supabase_secret_key_here
    ```
 3. Run the development server:
    ```bash
@@ -51,36 +73,10 @@ The AI Learning Companion is a Socratic AI tutor built on a **Teach, Don't Tell*
    ```
    Open [http://localhost:3000](http://localhost:3000).
 
-4. Run verification checks:
+4. Verify linting, types, unit tests, and production build:
    ```bash
+   npm run lint
    npm run typecheck
    npm test
    npm run build
    ```
-
-## AI & Prompt Architecture
-
-- **Closed-World Grounding:** `src/app/api/tutor/route.ts` embeds the locked constants from `src/lib/conceptCard.ts` (`BINARY_SEARCH_ARRAY`, `BINARY_SEARCH_TARGET`, `REQUIRED_CHECKPOINTS`, and `REFERENCE_ITERATIONS` with `mid` sequence `4, 6, 5`, final index `5`, `3` middle elements inspected) directly into `systemInstruction`.
-- **Structured Output Schema:** Gemini returns a JSON object conforming to `GeminiTutorResponse` (`evaluation`, `suggested_action`, `missing_checkpoints`, `tutor_reply`, `summary_explanation`, `next_step_recommendation`).
-- **Deterministic Enforcement:** Before calling Gemini, `/api/tutor` validates `RunState`, rejects completed/Turn-3 runs with `400 RUN_ALREADY_COMPLETED`, and bypasses the LLM for explicit Show Solution requests, empty messages, and deterministic prompt injections. All LLM outputs are passed through `advanceRunState(...)` so application code—never the LLM—controls `turnCount`, `hintCount`, `clarificationUsed`, `isCompleted`, and `summary.label`.
-
-## State-Machine Flow
-
-1. **Turn 1:**
-   - `correct` -> `isCompleted = true`, `Demonstrated Understanding`.
-   - `partial` / `incorrect` with `clarify` -> `clarificationUsed = true`, `hintCount = 0`, max hints capped at `1`.
-   - `partial` / `incorrect` -> `Hint 1` (`hintCount = 1`).
-   - `empty` / `off_topic` / `injection` -> `Redirect` (`hintCount` unchanged).
-2. **Turn 2:**
-   - `correct` -> `Demonstrated Understanding` (if `hintCount === 0`) or `Developing` (if `hintCount >= 1`).
-   - `partial` / `incorrect` -> next progressive hint up to `maxHints` (`1` if clarified, else `2`).
-   - `empty` / `off_topic` / `injection` -> `Redirect` (`hintCount` unchanged).
-3. **Turn 3 (Final Turn):**
-   - `correct` -> `Demonstrated Understanding` (if `hintCount === 0`) or `Developing` (if `hintCount >= 1`).
-   - Anything else -> forces `isCompleted = true`, reveals the 3-iteration worked reference solution, and assigns `Getting Started`.
-
-## Known Limitations
-
-- Scoped exclusively to the single Binary Search tracing exercise (`[3, 8, 12, 17, 23, 31, 38, 42, 56]`, target `31`) with stateless in-memory client session state (no accounts, database, or persistence across page reloads).
-- Live AI evaluation requires a valid server-side `GEMINI_API_KEY`; without it (or under free-tier quota limits), `/api/tutor` returns a labelled fallback alert while keeping shortcut flows (`Show Solution`, empty/injection redirects) operational.
-- Interactive visual array animations and sandboxed code execution are out of scope for this MVP.
