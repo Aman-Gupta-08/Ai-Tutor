@@ -16,7 +16,18 @@ export async function POST(request: Request): Promise<Response> {
     request
   );
   if (!groq.ok) {
-    return groq.response;
+    return Response.json(
+      {
+        success: false,
+        data: { ok: false, configured: false },
+        error: {
+          code: "GROQ_NOT_CONFIGURED",
+          message:
+            "No GroqCloud API key is configured on the server yet. Paste your personal gsk_ key above or add GROQ_API_KEY on the server.",
+        },
+      },
+      { status: 200 }
+    );
   }
 
   try {

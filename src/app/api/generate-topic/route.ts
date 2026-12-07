@@ -11,6 +11,8 @@ import {
   resolveSubjectDomain,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
+import { buildOfflineStudyTopic } from "@/lib/studyFallback";
+import { getDefaultExampleForSubject } from "@/lib/subjects";
 import {
   isNonStudyOrEntertainment,
   isPromptInjection,
@@ -312,11 +314,18 @@ export async function POST(request: Request): Promise<Response> {
   const subject = resolveSubjectDomain(body.subject);
   const groq = requireGroqClient(
     "GENERATE_TOPIC_UNAVAILABLE",
-    "Topic generator fallback: GROQ_API_KEY is not configured on the server and no personal key was supplied. Add it to API Settings or use a built-in preset.",
+    "Topic generator fallback: GROQ_API_KEY is not configured on the server and no personal key was supplied.",
     request
   );
   if (!groq.ok) {
-    return groq.response;
+    const studyTopic = buildOfflineStudyTopic({
+      toolType: "add_topic",
+      subject,
+      topicName: "",
+      userNotes: customInput,
+      baseTopic: getDefaultExampleForSubject(subject),
+    });
+    return jsonSuccess({ studyTopic, fallbackMode: true });
   }
 
   try {

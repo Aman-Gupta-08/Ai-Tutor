@@ -27,6 +27,10 @@ import {
   isPromptInjection,
   RunStateError,
 } from "../src/lib/stateMachine";
+import {
+  buildOfflineStudyTopic,
+  buildOfflineTutorResponse,
+} from "../src/lib/studyFallback";
 import type { GeminiTutorResponse } from "../src/lib/types";
 
 function makeAiResponse(
@@ -505,4 +509,37 @@ test("Simple 4-action Whiteboard state machine: 3 hints -> auto-reveal & topic f
   assert.equal(revealed.autoRevealed, true);
   assert.equal(revealed.isCompleted, true);
   assert.ok(revealed.whiteboard && revealed.whiteboard.steps.length > 0);
+});
+
+test("Offline Socratic & topic fallbacks avoid 503 when GROQ_API_KEY is absent", () => {
+  const s0 = createInitialRunState("solve");
+
+  const explainRes = buildOfflineTutorResponse({
+    activeTopic: CONCEPT_CARD,
+    state: s0,
+    learnerMessage: "explain me",
+    explainRequested: true,
+  });
+  assert.equal(explainRes.isOffTopic, false);
+  assert.ok(explainRes.whiteboard && explainRes.whiteboard.steps.length > 0);
+
+  const hint1Res = buildOfflineTutorResponse({
+    activeTopic: CONCEPT_CARD,
+    state: s0,
+    learnerMessage: "I am unsure where to start",
+    explainRequested: false,
+  });
+  assert.equal(hint1Res.suggested_action, "hint_1");
+  assert.match(hint1Res.tutor_reply, /Hint 1 of 3/);
+
+  const customTopic = buildOfflineStudyTopic({
+    toolType: "add_topic",
+    subject: "Physics",
+    topicName: "Projectile Motion",
+    userNotes: "Horizontal velocity stays constant while gravity accelerates vertically.",
+    baseTopic: CONCEPT_CARD,
+  });
+  assert.equal(customTopic.subject, "Physics");
+  assert.equal(customTopic.title, "Projectile Motion");
+  assert.ok(customTopic.whiteboard && customTopic.whiteboard.steps.length > 0);
 });

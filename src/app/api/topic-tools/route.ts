@@ -15,6 +15,7 @@ import {
   isNonStudyOrEntertainment,
   isPromptInjection,
 } from "@/lib/stateMachine";
+import { buildOfflineStudyTopic } from "@/lib/studyFallback";
 import {
   buildVisualStepsFromNotes,
   buildWhiteboardFromCard,
@@ -360,11 +361,25 @@ export async function POST(request: Request): Promise<Response> {
 
   const groq = requireGroqClient(
     "TOPIC_TOOLS_UNAVAILABLE",
-    "GroqCloud API key is not configured on the server and no personal key was supplied. Add GROQ_API_KEY to .env.local or API Settings.",
+    "GroqCloud API key is not configured on the server and no personal key was supplied.",
     request
   );
   if (!groq.ok) {
-    return groq.response;
+    const studyTopic = buildOfflineStudyTopic({
+      toolType,
+      subject,
+      topicName,
+      userNotes,
+      baseTopic,
+    });
+    return jsonSuccess({
+      toolType,
+      question: studyTopic.practiceQuestion,
+      referenceSolution: studyTopic.referenceSolution,
+      studyTopic,
+      whiteboard: studyTopic.whiteboard,
+      fallbackMode: true,
+    });
   }
 
   try {

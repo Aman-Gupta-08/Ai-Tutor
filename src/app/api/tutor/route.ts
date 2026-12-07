@@ -21,6 +21,7 @@ import {
   RunStateError,
   STUDY_ONLY_REDIRECT_REPLY,
 } from "@/lib/stateMachine";
+import { buildOfflineTutorResponse } from "@/lib/studyFallback";
 import {
   buildWhiteboardFromCard,
   DEFAULT_SUBJECT_CARD,
@@ -728,29 +729,42 @@ export async function POST(request: Request): Promise<Response> {
 
   const groq = requireGroqClient(
     "TUTOR_FALLBACK_UNAVAILABLE",
-    "Tutor Fallback (Configuration): GROQ_API_KEY is not configured on the server and no personal key was supplied. Add one in .env.local or API Settings.",
+    "Tutor Fallback (Configuration): GROQ_API_KEY is not configured on the server and no personal key was supplied.",
     request
   );
-  if (!groq.ok) {
-    return groq.response;
-  }
 
   try {
     const promptAction = explainRequested ? "explain" : action;
-    const rawCompletion = await callGroqChatCompletion({
-      apiKey: groq.apiKey,
-      model: groq.model,
-      systemInstruction: buildSystemInstruction(
-        activeTopic,
-        tutorMode,
-        promptAction
-      ),
-      userPrompt: buildUserPrompt(state, learnerMessage, activeTopic, promptAction),
-      jsonSchemaGuide: TUTOR_JSON_SCHEMA_GUIDE,
-      temperature: 0.2,
-    });
+    let aiResponse: GeminiTutorResponse & { isOffTopic: boolean };
 
-    const aiResponse = parseGeminiTutorResponse(rawCompletion, activeTopic);
+    if (groq.ok) {
+      const rawCompletion = await callGroqChatCompletion({
+        apiKey: groq.apiKey,
+        model: groq.model,
+        systemInstruction: buildSystemInstruction(
+          activeTopic,
+          tutorMode,
+          promptAction
+        ),
+        userPrompt: buildUserPrompt(
+          state,
+          learnerMessage,
+          activeTopic,
+          promptAction
+        ),
+        jsonSchemaGuide: TUTOR_JSON_SCHEMA_GUIDE,
+        temperature: 0.2,
+      });
+
+      aiResponse = parseGeminiTutorResponse(rawCompletion, activeTopic);
+    } else {
+      aiResponse = buildOfflineTutorResponse({
+        activeTopic,
+        state,
+        learnerMessage,
+        explainRequested,
+      });
+    }
 
     // Off-topic detected by GroqCloud -> firm redirect with zero hint increment.
     if (

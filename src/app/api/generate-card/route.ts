@@ -10,6 +10,7 @@ import {
   requireGroqClient,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
+import { buildCustomSubjectCard } from "@/lib/subjects";
 import type { ConceptCardData } from "@/lib/types";
 
 export const maxDuration = 30;
@@ -155,11 +156,19 @@ export async function POST(request: Request): Promise<Response> {
 
   const groq = requireGroqClient(
     "GENERATE_CARD_UNAVAILABLE",
-    "Auto-generate requires GROQ_API_KEY on the server or a personal key in API Settings. You can still enter your own Practice Question and apply your notes directly.",
+    "Auto-generate requires GROQ_API_KEY on the server or a personal key in API Settings.",
     request
   );
   if (!groq.ok) {
-    return groq.response;
+    const conceptCard = buildCustomSubjectCard({
+      title: title || "Custom Study Notes",
+      notes,
+      practiceQuestion:
+        practiceQuestion ||
+        "Explain the core concept and trace the main steps from your study notes.",
+      subject: "Custom Notes",
+    });
+    return jsonSuccess({ conceptCard, fallbackMode: true });
   }
 
   try {
