@@ -106,7 +106,9 @@ export default function StudyWorkspacePage() {
       DEFAULT_SUBJECT_CARD.whiteboard ??
       buildWhiteboardFromCard(DEFAULT_SUBJECT_CARD)
   );
-  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(false);
+  // Whiteboard stays immediately open on every subject so learners always see visual step graphics
+  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(true);
+  const [isAiGeneratedBoard, setIsAiGeneratedBoard] = useState(false);
   const [whiteboardPulse, setWhiteboardPulse] = useState(0);
 
   const [draftMessage, setDraftMessage] = useState("");
@@ -164,6 +166,8 @@ export default function StudyWorkspacePage() {
       setWhiteboardData(
         defaultTopic.whiteboard ?? buildWhiteboardFromCard(defaultTopic)
       );
+      setIsAiGeneratedBoard(false);
+      setIsWhiteboardOpen(true);
     }
   }, []);
 
@@ -174,7 +178,11 @@ export default function StudyWorkspacePage() {
 
   function loadTopicIntoWorkspace(
     topic: ConceptCardData,
-    options: { notes?: string; openWhiteboard?: boolean } = {}
+    options: {
+      notes?: string;
+      openWhiteboard?: boolean;
+      aiGenerated?: boolean;
+    } = {}
   ) {
     setActiveTopic(topic);
     if (options.notes !== undefined) {
@@ -182,7 +190,8 @@ export default function StudyWorkspacePage() {
     }
     setRunState(createInitialRunState("solve"));
     setWhiteboardData(topic.whiteboard ?? buildWhiteboardFromCard(topic));
-    setIsWhiteboardOpen(Boolean(options.openWhiteboard));
+    setIsWhiteboardOpen(options.openWhiteboard ?? true);
+    setIsAiGeneratedBoard(Boolean(options.aiGenerated));
     if (options.openWhiteboard) {
       setWhiteboardPulse((prev) => prev + 1);
     }
@@ -194,7 +203,11 @@ export default function StudyWorkspacePage() {
   function handleSelectSubject(subject: Exclude<SubjectDomain, "Custom Notes">) {
     setSelectedSubject(subject);
     const defaultTopic = getDefaultExampleForSubject(subject);
-    loadTopicIntoWorkspace(defaultTopic, { notes: "", openWhiteboard: false });
+    loadTopicIntoWorkspace(defaultTopic, {
+      notes: "",
+      openWhiteboard: true,
+      aiGenerated: false,
+    });
   }
 
   async function callTutorAction(params: {
@@ -241,16 +254,17 @@ export default function StudyWorkspacePage() {
 
       if (whiteboard) {
         setWhiteboardData(whiteboard);
+        setIsAiGeneratedBoard(true);
       }
 
-      const shouldOpenBoard =
+      const shouldPulseBoard =
         params.action === "explain" ||
         params.action === "explain_full" ||
         Boolean(autoRevealed) ||
         Boolean(state.autoRevealed);
 
-      if (shouldOpenBoard) {
-        setIsWhiteboardOpen(true);
+      setIsWhiteboardOpen(true);
+      if (shouldPulseBoard) {
         setWhiteboardPulse((prev) => prev + 1);
       }
 
@@ -298,7 +312,8 @@ export default function StudyWorkspacePage() {
       }
 
       loadTopicIntoWorkspace(payload.data.studyTopic, {
-        openWhiteboard: false,
+        openWhiteboard: true,
+        aiGenerated: true,
       });
     } catch {
       setErrorMessage(
@@ -345,13 +360,14 @@ export default function StudyWorkspacePage() {
       loadTopicIntoWorkspace(payload.data.studyTopic, {
         notes: newTopicNotes.trim(),
         openWhiteboard: true,
+        aiGenerated: true,
       });
       setIsAddModalOpen(false);
       setNewTopicName("");
       setNewTopicNotes("");
     } catch {
       setAddModalError(
-        "Network error contacting /api/topic-tools. Try checking your Gemini key or internet connection."
+        "Network error contacting /api/topic-tools. Try checking your GroqCloud key or internet connection."
       );
     } finally {
       setIsCreatingTopic(false);
@@ -373,6 +389,7 @@ export default function StudyWorkspacePage() {
     loadTopicIntoWorkspace(card, {
       notes: newTopicNotes.trim(),
       openWhiteboard: true,
+      aiGenerated: true,
     });
     setIsAddModalOpen(false);
     setNewTopicName("");
@@ -399,102 +416,49 @@ export default function StudyWorkspacePage() {
 
   return (
     <div className="min-h-screen bg-[#F3F9F6] text-[#14241E]">
-      {/* Sage-Emerald Editorial Top Navigation & Subject Tabs */}
+      {/* Sleek Single-Row Top Header */}
       <header className="sticky top-0 z-30 border-b border-[#D7E8E0] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl space-y-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Left: Back Home + Brand + Student Greeting */}
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Left: <- Home + StudyForge AI Pill */}
+            <div className="flex items-center gap-2.5">
               <Link
                 href="/"
-                className="inline-flex min-h-10 items-center rounded-full border border-[#D7E8E0] bg-[#F3F9F6] px-3.5 py-1.5 text-xs font-bold text-[#133A2C] transition hover:border-[#247A57] hover:bg-[#EDF6F2]"
+                className="inline-flex min-h-9 items-center rounded-full px-2.5 py-1 text-xs font-bold text-[#4B6158] transition hover:bg-[#EDF6F2] hover:text-[#133A2C]"
               >
                 ← Home
               </Link>
 
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#133A2C] text-white shadow-xs">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M4 6.5C4 5.12 5.12 4 6.5 4H12V19.5H6.5C5.12 19.5 4 18.38 4 17V6.5Z"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M20 6.5C20 5.12 18.88 4 17.5 4H12V19.5H17.5C18.88 19.5 20 18.38 20 17V6.5Z"
-                      stroke="#9CE2C3"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-base font-extrabold tracking-tight text-[#14241E] sm:text-lg">
-                      StudyForge <span className="text-[#247A57]">AI</span>
-                    </h1>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5E3D4] bg-[#E8F5EF] px-2.5 py-0.5 text-[11px] font-bold text-[#133A2C]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#247A57]" />
-                      {isGuestSession
-                        ? studentName === "Learner" ||
-                          studentName === "Guest Learner"
-                          ? "Guest Sandbox"
-                          : `Guest · ${studentName}`
-                        : `Hi, ${studentName}`}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#4B6158]">
-                    Interactive Whiteboard · 3-Hint Auto-Reveal · Topic-Focus
-                    Guardrail
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Actions: Profile/Login + Gemini Key + Add Topic */}
-            <div className="flex flex-wrap items-center gap-2">
               <Link
-                href="/login"
-                className="inline-flex min-h-10 items-center rounded-full border border-[#D7E8E0] bg-white px-3.5 py-1.5 text-xs font-bold text-[#4B6158] transition hover:border-[#247A57] hover:text-[#133A2C]"
+                href="/"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D7E8E0] bg-[#EDF6F2] px-3 py-1.5 text-xs font-extrabold text-[#133A2C]"
               >
-                {isGuestSession ? "Sign In" : "Switch Profile"}
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className="text-[#247A57]"
+                >
+                  <path
+                    d="M4 6.5C4 5.12 5.12 4 6.5 4H12V19.5H6.5C5.12 19.5 4 18.38 4 17V6.5Z"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M20 6.5C20 5.12 18.88 4 17.5 4H12V19.5H17.5C18.88 19.5 20 18.38 20 17V6.5Z"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>StudyForge AI</span>
               </Link>
-
-              <button
-                type="button"
-                onClick={() => setIsKeyModalOpen(true)}
-                className={`min-h-10 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
-                  hasPersonalKey
-                    ? "border-[#247A57] bg-[#E8F5EF] text-[#133A2C]"
-                    : "border-[#D7E8E0] bg-[#F3F9F6] text-[#14241E] hover:border-[#247A57] hover:bg-[#EDF6F2]"
-                }`}
-              >
-                {hasPersonalKey ? "🔑 Personal Key" : "🔑 Gemini Key"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAddModalError(null);
-                  setNewSubject(selectedSubject);
-                  setIsAddModalOpen(true);
-                }}
-                className="sf-btn-primary inline-flex min-h-10 cursor-pointer items-center rounded-full px-4 py-2 text-xs font-extrabold shadow-xs focus:outline-none focus:ring-2 focus:ring-[#247A57] focus:ring-offset-2"
-              >
-                + Add Topic
-              </button>
             </div>
-          </div>
 
-          {/* Subject Tabs Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D7E8E0]/80 pt-3">
+            {/* Center: 7 Subject Tabs */}
             <div
               role="group"
               aria-label="Study subjects"
@@ -508,10 +472,10 @@ export default function StudyWorkspacePage() {
                     type="button"
                     onClick={() => handleSelectSubject(subject)}
                     aria-pressed={isSelected}
-                    className={`min-h-10 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    className={`min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                       isSelected
                         ? "bg-[#133A2C] text-white shadow-2xs"
-                        : "border border-[#D7E8E0] bg-[#F3F9F6] text-[#14241E] hover:border-[#247A57] hover:bg-[#EDF6F2]"
+                        : "border border-[#D7E8E0] bg-[#F7FBF9] text-[#14241E] hover:border-[#247A57] hover:bg-[#EDF6F2]"
                     }`}
                   >
                     {subject}
@@ -520,32 +484,85 @@ export default function StudyWorkspacePage() {
               })}
             </div>
 
-            {subjectExamples.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-bold text-[#4B6158]">
-                  Examples:
-                </span>
-                {subjectExamples.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() =>
-                      loadTopicIntoWorkspace(preset, {
-                        notes: "",
-                        openWhiteboard: false,
-                      })
-                    }
-                    className={`min-h-9 cursor-pointer rounded-full border px-3 py-1 text-[11px] font-bold transition ${
-                      activeTopic.id === preset.id
-                        ? "border-[#247A57] bg-[#E8F5EF] text-[#133A2C]"
-                        : "border-[#D7E8E0] bg-white text-[#4B6158] hover:bg-[#F3F9F6]"
-                    }`}
-                  >
-                    {preset.title.split("(")[0].trim()}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Right: + Add Topic CTA */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddModalError(null);
+                  setNewSubject(selectedSubject);
+                  setIsAddModalOpen(true);
+                }}
+                className="sf-btn-primary inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 py-1.5 text-xs font-extrabold shadow-xs focus:outline-none focus:ring-2 focus:ring-[#247A57] focus:ring-offset-2"
+              >
+                + Add Topic
+              </button>
+            </div>
+          </div>
+
+          {/* Subtle Session + Example Presets + Key Row */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#D7E8E0]/60 pt-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5EF] px-2.5 py-0.5 font-bold text-[#133A2C]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#247A57]" />
+                {isGuestSession
+                  ? studentName === "Learner" || studentName === "Guest Learner"
+                    ? "Guest Sandbox"
+                    : `Guest · ${studentName}`
+                  : `Hi, ${studentName}`}
+              </span>
+
+              {subjectExamples.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#4B6158]">
+                    Examples:
+                  </span>
+                  {subjectExamples.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        loadTopicIntoWorkspace(preset, {
+                          notes: "",
+                          openWhiteboard: true,
+                          aiGenerated: false,
+                        })
+                      }
+                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-bold transition ${
+                        activeTopic.id === preset.id && !isAiGeneratedBoard
+                          ? "border-[#247A57] bg-[#E8F5EF] text-[#133A2C]"
+                          : "border-[#D7E8E0] bg-white text-[#4B6158] hover:bg-[#F3F9F6]"
+                      }`}
+                    >
+                      {preset.title.split("(")[0].trim()}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Link
+                href="/login"
+                className="font-bold text-[#4B6158] hover:text-[#133A2C]"
+              >
+                {isGuestSession ? "Sign In" : "Switch Profile"}
+              </Link>
+              <span className="text-[#D7E8E0]" aria-hidden="true">
+                |
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsKeyModalOpen(true)}
+                className={`cursor-pointer font-bold transition ${
+                  hasPersonalKey
+                    ? "text-[#247A57]"
+                    : "text-[#4B6158] hover:text-[#133A2C]"
+                }`}
+              >
+                {hasPersonalKey ? "Personal Key Active" : "GroqCloud API Key"}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -562,7 +579,7 @@ export default function StudyWorkspacePage() {
             role="tab"
             aria-selected={mobileTab === "whiteboard"}
             onClick={() => setMobileTab("whiteboard")}
-            className={`min-h-12 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+            className={`min-h-11 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
               mobileTab === "whiteboard"
                 ? "bg-[#133A2C] text-white shadow-2xs"
                 : "text-[#4B6158] hover:bg-[#F3F9F6]"
@@ -575,7 +592,7 @@ export default function StudyWorkspacePage() {
             role="tab"
             aria-selected={mobileTab === "coach"}
             onClick={() => setMobileTab("coach")}
-            className={`min-h-12 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+            className={`min-h-11 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
               mobileTab === "coach"
                 ? "bg-[#133A2C] text-white shadow-2xs"
                 : "text-[#4B6158] hover:bg-[#F3F9F6]"
@@ -586,11 +603,11 @@ export default function StudyWorkspacePage() {
         </div>
       </div>
 
-      {/* Main Two-Pane Study Workspace */}
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-20 sm:px-6 lg:px-8 lg:pb-10">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      {/* Main Two-Pane Workspace */}
+      <main className="mx-auto max-w-7xl px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:pb-10">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
           <div
-            className={`min-w-0 lg:block lg:w-[55%] ${
+            className={`min-w-0 lg:block lg:w-[54%] ${
               mobileTab === "whiteboard" ? "block" : "hidden"
             }`}
           >
@@ -606,12 +623,13 @@ export default function StudyWorkspacePage() {
               onSimilarQuestion={() => void callTopicTool("similar_question")}
               isLoadingTool={isLoadingTool}
               autoRevealed={Boolean(runState.autoRevealed)}
+              isAiGeneratedBoard={isAiGeneratedBoard}
               highlightPulse={whiteboardPulse}
             />
           </div>
 
           <div
-            className={`min-w-0 lg:block lg:w-[45%] ${
+            className={`min-w-0 lg:block lg:w-[46%] ${
               mobileTab === "coach" ? "block" : "hidden"
             }`}
           >
@@ -645,7 +663,10 @@ export default function StudyWorkspacePage() {
                 });
               }}
               onResetRun={() =>
-                loadTopicIntoWorkspace(activeTopic, { openWhiteboard: false })
+                loadTopicIntoWorkspace(activeTopic, {
+                  openWhiteboard: true,
+                  aiGenerated: isAiGeneratedBoard,
+                })
               }
               isLoading={isLoadingTutor}
               isLoadingTool={isLoadingTool}

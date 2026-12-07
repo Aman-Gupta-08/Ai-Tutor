@@ -155,3 +155,107 @@ body {
 .animate-celebrate {
   animation: celebrationPop 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+.sf-graph-grid {
+  background-color: #fbfefd;
+  background-image:
+    linear-gradient(to right, rgba(36, 122, 87, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(36, 122, 87, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-hero-in {
+  animation: heroFadeUp 520ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-hero-delay-1 {
+  animation-delay: 80ms;
+}
+
+.animate-hero-delay-2 {
+  animation-delay: 160ms;
+}
+
+.animate-hero-delay-3 {
+  animation-delay: 240ms;
+}
+
+.animate-hero-delay-4 {
+  animation-delay: 320ms;
+}
+
+.animate-float-slow {
+  animation: heroFloat 4.6s ease-in-out infinite;
+}
+
+.animate-float-mid {
+  animation: heroFloat 4.6s ease-in-out 0.8s infinite;
+}
+
+.animate-float-late {
+  animation: heroFloat 4.6s ease-in-out 1.6s infinite;
+}
+
+.cursor-spotlight {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(36, 122, 87, 0.14) 0%,
+    rgba(208, 250, 229, 0.08) 45%,
+    transparent 72%
+  );
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  transition: opacity 250ms ease-out;
+  will-change: transform, opacity;
+}
+
+.parallax-card {
+  transition:
+    transform 240ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 240ms ease-out;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-in,
+  .animate-float-slow,
+  .animate-float-mid,
+  .animate-float-late {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .cursor-spotlight {
+    display: none !important;
+  }
+  .parallax-card {
+    transition: none !important;
+    transform: none !important;
+  }
+}

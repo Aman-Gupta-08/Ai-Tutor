@@ -1,14 +1,13 @@
-import { Type, type Schema } from "@google/genai";
 import {
-  CHECKPOINTS_ARRAY_SCHEMA,
-  handleGeminiRouteError,
+  callGroqChatCompletion,
+  handleGroqRouteError,
   jsonError,
   jsonSuccess,
   parseCheckpoints,
   parseJsonBody,
   parseStringArray,
   parseStructuredJsonObject,
-  requireGeminiClient,
+  requireGroqClient,
   resolveSubjectDomain,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
@@ -53,67 +52,27 @@ const VALID_WHITEBOARD_MODES: readonly WhiteboardMode[] = [
   "concept_map",
 ];
 
-const TOPIC_TOOL_RESPONSE_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  description:
-    "Structured StudyTopic, practice question, hidden referenceSolution, and initial Whiteboard steps.",
-  properties: {
-    title: { type: Type.STRING },
-    subtitle: { type: Type.STRING },
-    learningNotes: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: "3 to 5 concise study notes grounded in the topic/notes.",
-    },
-    practiceQuestion: {
-      type: Type.STRING,
-      description:
-        "Clear beginner-friendly coding/DSA problem or conceptual/numerical study question.",
-    },
-    checkpoints: CHECKPOINTS_ARRAY_SCHEMA,
-    referenceSolution: {
-      type: Type.STRING,
-      description: "Complete step-by-step worked solution for answer evaluation.",
-    },
-    starterPrompt: { type: Type.STRING },
-    whiteboard: {
-      type: Type.OBJECT,
-      properties: {
-        title: { type: Type.STRING },
-        subject: { type: Type.STRING },
-        mode: {
-          type: Type.STRING,
-          format: "enum",
-          enum: [...VALID_WHITEBOARD_MODES],
-        },
-        steps: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              stepNumber: { type: Type.INTEGER },
-              heading: { type: Type.STRING },
-              visualBox: { type: Type.STRING },
-              explanation: { type: Type.STRING },
-            },
-            required: ["stepNumber", "heading", "visualBox", "explanation"],
-          },
-        },
-        finalTakeaway: { type: Type.STRING },
-      },
-      required: ["title", "subject", "mode", "steps", "finalTakeaway"],
-    },
-  },
-  required: [
-    "title",
-    "subtitle",
-    "learningNotes",
-    "practiceQuestion",
-    "checkpoints",
-    "referenceSolution",
-    "whiteboard",
-  ],
-};
+const TOPIC_TOOL_JSON_SCHEMA_GUIDE = `Required JSON object shape:
+{
+  "title": string,
+  "subtitle": string,
+  "learningNotes": string[] (3 to 5 concise study notes grounded in the topic/notes),
+  "practiceQuestion": string (clear coding/DSA problem or conceptual/numerical study question),
+  "checkpoints": [
+    { "id": string, "title": string, "description": string }
+  ] (3 to 5 checkpoints),
+  "referenceSolution": string (complete step-by-step worked solution),
+  "starterPrompt": string,
+  "whiteboard": {
+    "title": string,
+    "subject": string,
+    "mode": "diagram" | "code_trace" | "formula" | "concept_map",
+    "steps": [
+      { "stepNumber": number, "heading": string, "visualBox": string, "explanation": string }
+    ] (3 to 4 steps),
+    "finalTakeaway": string
+  }
+}`;
 
 function parseWhiteboard(
   raw: unknown,
@@ -249,7 +208,7 @@ function parseGeneratedTopicResult(
 ): ConceptCardData {
   const parsed = parseStructuredJsonObject(
     rawText,
-    "Empty structured response from Gemini topic tools."
+    "Empty structured response from GroqCloud topic tools."
   );
 
   const title =
@@ -399,13 +358,13 @@ export async function POST(request: Request): Promise<Response> {
         }
       : fallbackSubjectCard;
 
-  const gemini = requireGeminiClient(
+  const groq = requireGroqClient(
     "TOPIC_TOOLS_UNAVAILABLE",
-    "Gemini key is not configured on the server and no personal key was supplied. Add GEMINI_API_KEY to .env.local or API Settings.",
+    "GroqCloud API key is not configured on the server and no personal key was supplied. Add GROQ_API_KEY to .env.local or API Settings.",
     request
   );
-  if (!gemini.ok) {
-    return gemini.response;
+  if (!groq.ok) {
+    return groq.response;
   }
 
   try {
@@ -417,19 +376,17 @@ export async function POST(request: Request): Promise<Response> {
       baseTopic,
     });
 
-    const result = await gemini.ai.models.generateContent({
-      model: gemini.model,
-      contents: userPrompt,
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        responseSchema: TOPIC_TOOL_RESPONSE_SCHEMA,
-        temperature: toolType === "similar_question" ? 0.45 : 0.3,
-      },
+    const rawCompletion = await callGroqChatCompletion({
+      apiKey: groq.apiKey,
+      model: groq.model,
+      systemInstruction,
+      userPrompt,
+      jsonSchemaGuide: TOPIC_TOOL_JSON_SCHEMA_GUIDE,
+      temperature: toolType === "similar_question" ? 0.45 : 0.3,
     });
 
     const studyTopic = parseGeneratedTopicResult(
-      result.text,
+      rawCompletion,
       subject,
       toolType,
       baseTopic,
@@ -444,11 +401,11 @@ export async function POST(request: Request): Promise<Response> {
       whiteboard: studyTopic.whiteboard,
     });
   } catch (error) {
-    return handleGeminiRouteError(error, {
+    return handleGroqRouteError(error, {
       routeLabel: "api/topic-tools",
       rateLimitCode: "TOPIC_TOOLS_RATE_LIMITED",
       rateLimitMessage:
-        "Gemini rate limit reached while generating study material. Please wait a moment and try again.",
+        "GroqCloud rate limit reached while generating study material. Please wait a moment and try again.",
       fallbackCode: "TOPIC_TOOLS_ERROR",
       fallbackMessage:
         "Could not generate the requested topic or question right now. Please try again shortly.",

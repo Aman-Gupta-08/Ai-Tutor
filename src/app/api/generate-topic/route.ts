@@ -1,14 +1,13 @@
-import { Type, type Schema } from "@google/genai";
 import {
-  CHECKPOINTS_ARRAY_SCHEMA,
-  handleGeminiRouteError,
+  callGroqChatCompletion,
+  handleGroqRouteError,
   jsonError,
   jsonSuccess,
   parseCheckpoints,
   parseJsonBody,
   parseStringArray,
   parseStructuredJsonObject,
-  requireGeminiClient,
+  requireGroqClient,
   resolveSubjectDomain,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
@@ -40,92 +39,41 @@ const VALID_STEP_KINDS: readonly VisualStepKind[] = [
   "concept_node",
 ];
 
-const GENERATED_STUDY_TOPIC_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  description:
-    "Complete Socratic Study Card and AlgoVision-style step-by-step visual trace for any subject or custom study input.",
-  properties: {
-    title: {
-      type: Type.STRING,
-      description: "Concise, clear topic title.",
-    },
-    subtitle: {
-      type: Type.STRING,
-      description: "One-sentence summary of the learning objective.",
-    },
-    learningNotes: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description:
-        "3 to 6 concise, accurate bullet points grounded in the learner's input or subject topic.",
-    },
-    practiceQuestion: {
-      type: Type.STRING,
-      description:
-        "One concrete, reasoning-focused practice question or trace problem for the learner to solve.",
-    },
-    checkpoints: CHECKPOINTS_ARRAY_SCHEMA,
-    referenceSolution: {
-      type: Type.STRING,
-      description:
-        "Clear step-by-step worked solution answering the practiceQuestion.",
-    },
-    visualSteps: {
-      type: Type.ARRAY,
-      description:
-        "3 to 5 AlgoVision-style step-by-step visual playback steps illustrating how the solution progresses.",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          stepNumber: { type: Type.INTEGER },
-          title: { type: Type.STRING },
-          description: { type: Type.STRING },
-          highlights: {
-            type: Type.OBJECT,
-            properties: {
-              kind: {
-                type: Type.STRING,
-                format: "enum",
-                enum: [...VALID_STEP_KINDS],
-                description:
-                  "array_pointers for DSA arrays, equation for Math/Physics, reaction for Chemistry, concept_node for Biology/History/Geography/Custom.",
-              },
-              low: { type: Type.INTEGER },
-              mid: { type: Type.INTEGER },
-              high: { type: Type.INTEGER },
-              inspectedValue: { type: Type.STRING },
-              before: { type: Type.STRING },
-              after: { type: Type.STRING },
-              rule: { type: Type.STRING },
-              reactants: { type: Type.STRING },
-              products: { type: Type.STRING },
-              conditions: { type: Type.STRING },
-              nodeLabel: { type: Type.STRING },
-              stageOrDate: { type: Type.STRING },
-              relation: { type: Type.STRING },
-            },
-            required: ["kind"],
-          },
-        },
-        required: ["stepNumber", "title", "description", "highlights"],
-      },
-    },
-    starterPrompt: {
-      type: Type.STRING,
-      description:
-        "Short friendly starter prompt inviting the learner to explain the practiceQuestion.",
-    },
-  },
-  required: [
-    "title",
-    "subtitle",
-    "learningNotes",
-    "practiceQuestion",
-    "checkpoints",
-    "referenceSolution",
-    "visualSteps",
-  ],
-};
+const GENERATED_TOPIC_SCHEMA_GUIDE = `Required JSON object shape:
+{
+  "title": string,
+  "subtitle": string,
+  "learningNotes": string[] (3 to 6 concise bullets),
+  "practiceQuestion": string,
+  "checkpoints": [
+    { "id": string, "title": string, "description": string }
+  ] (3 to 5 checkpoints),
+  "referenceSolution": string,
+  "visualSteps": [
+    {
+      "stepNumber": number,
+      "title": string,
+      "description": string,
+      "highlights": {
+        "kind": "array_pointers" | "equation" | "reaction" | "concept_node",
+        "low": number (optional),
+        "mid": number (optional),
+        "high": number (optional),
+        "inspectedValue": string (optional),
+        "before": string (optional),
+        "after": string (optional),
+        "rule": string (optional),
+        "reactants": string (optional),
+        "products": string (optional),
+        "conditions": string (optional),
+        "nodeLabel": string (optional),
+        "stageOrDate": string (optional),
+        "relation": string (optional)
+      }
+    }
+  ] (3 to 5 steps),
+  "starterPrompt": string
+}`;
 
 function defaultStepKindForSubject(subject: SubjectDomain): VisualStepKind {
   switch (subject) {
@@ -271,7 +219,7 @@ function parseGeneratedStudyTopic(
 ): ConceptCardData {
   const parsed = parseStructuredJsonObject(
     rawText,
-    "Empty structured response from Gemini."
+    "Empty structured response from GroqCloud."
   );
   const title =
     typeof parsed.title === "string" && parsed.title.trim()
@@ -362,35 +310,33 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const subject = resolveSubjectDomain(body.subject);
-  const gemini = requireGeminiClient(
+  const groq = requireGroqClient(
     "GENERATE_TOPIC_UNAVAILABLE",
-    "Topic generator fallback: GEMINI_API_KEY is not configured on the server and no personal key was supplied. Add it to API Settings or use a built-in preset.",
+    "Topic generator fallback: GROQ_API_KEY is not configured on the server and no personal key was supplied. Add it to API Settings or use a built-in preset.",
     request
   );
-  if (!gemini.ok) {
-    return gemini.response;
+  if (!groq.ok) {
+    return groq.response;
   }
 
   try {
-    const result = await gemini.ai.models.generateContent({
-      model: gemini.model,
-      contents: buildUserPrompt(subject, customInput),
-      config: {
-        systemInstruction: buildSystemInstruction(subject),
-        responseMimeType: "application/json",
-        responseSchema: GENERATED_STUDY_TOPIC_SCHEMA,
-        temperature: 0.25,
-      },
+    const rawCompletion = await callGroqChatCompletion({
+      apiKey: groq.apiKey,
+      model: groq.model,
+      systemInstruction: buildSystemInstruction(subject),
+      userPrompt: buildUserPrompt(subject, customInput),
+      jsonSchemaGuide: GENERATED_TOPIC_SCHEMA_GUIDE,
+      temperature: 0.25,
     });
 
-    const studyTopic = parseGeneratedStudyTopic(result.text, subject);
+    const studyTopic = parseGeneratedStudyTopic(rawCompletion, subject);
     return jsonSuccess({ studyTopic });
   } catch (error) {
-    return handleGeminiRouteError(error, {
+    return handleGroqRouteError(error, {
       routeLabel: "api/generate-topic",
       rateLimitCode: "GENERATE_TOPIC_RATE_LIMITED",
       rateLimitMessage:
-        "Topic generator fallback (Rate Limit): Gemini free-tier quota reached. Please wait a moment and try again, or use a built-in subject preset.",
+        "Topic generator fallback (Rate Limit): GroqCloud rate limit reached. Please wait a moment and try again, or use a built-in subject preset.",
       fallbackCode: "GENERATE_TOPIC_ERROR",
       fallbackMessage:
         "Topic generator fallback (Temporary Error): Could not generate your Study Card right now. Please try again shortly.",

@@ -1,14 +1,13 @@
-import { Type, type Schema } from "@google/genai";
 import {
-  CHECKPOINTS_ARRAY_SCHEMA,
-  handleGeminiRouteError,
+  callGroqChatCompletion,
+  handleGroqRouteError,
   jsonError,
   jsonSuccess,
   parseCheckpoints,
   parseJsonBody,
   parseStringArray,
   parseStructuredJsonObject,
-  requireGeminiClient,
+  requireGroqClient,
   sanitizePromptTag,
 } from "@/lib/apiHelpers";
 import type { ConceptCardData } from "@/lib/types";
@@ -25,46 +24,17 @@ interface GenerateCardRequestBody {
   practiceQuestion?: unknown;
 }
 
-const GENERATED_CARD_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  description:
-    "Structured Socratic Concept Card distilled strictly from the learner's pasted study notes.",
-  properties: {
-    title: {
-      type: Type.STRING,
-      description: "Concise topic title for the study material.",
-    },
-    subtitle: {
-      type: Type.STRING,
-      description: "One-sentence summary of what the learner will practice.",
-    },
-    learningNotes: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description:
-        "3 to 6 concise, accurate bullet points grounded strictly in the provided study notes.",
-    },
-    practiceQuestion: {
-      type: Type.STRING,
-      description:
-        "One focused scenario or reasoning question answerable strictly from the study notes.",
-    },
-    checkpoints: CHECKPOINTS_ARRAY_SCHEMA,
-    referenceSolution: {
-      type: Type.STRING,
-      description:
-        "Step-by-step worked reference solution answering the practiceQuestion strictly from the notes.",
-    },
-  },
-  required: [
-    "title",
-    "subtitle",
-    "learningNotes",
-    "practiceQuestion",
-    "checkpoints",
-    "referenceSolution",
-  ],
-};
+const GENERATED_CARD_SCHEMA_GUIDE = `Required JSON object shape:
+{
+  "title": string,
+  "subtitle": string,
+  "learningNotes": string[] (3 to 6 concise bullets grounded strictly in study notes),
+  "practiceQuestion": string,
+  "checkpoints": [
+    { "id": string, "title": string, "description": string }
+  ] (3 to 5 checkpoints),
+  "referenceSolution": string
+}`;
 
 function buildGenerateCardSystemInstruction(): string {
   return [
@@ -105,7 +75,7 @@ function parseGeneratedCard(
 ): ConceptCardData {
   const parsed = parseStructuredJsonObject(
     rawText,
-    "Empty response from Gemini while generating Concept Card."
+    "Empty response from GroqCloud while generating Concept Card."
   );
   const title =
     (typeof parsed.title === "string" && parsed.title.trim()) ||
@@ -135,7 +105,7 @@ function parseGeneratedCard(
     !checkpoints ||
     !referenceSolution
   ) {
-    throw new Error("Incomplete Concept Card returned by Gemini.");
+    throw new Error("Incomplete Concept Card returned by GroqCloud.");
   }
 
   return {
@@ -183,35 +153,37 @@ export async function POST(request: Request): Promise<Response> {
       ? body.practiceQuestion.trim().slice(0, MAX_QUESTION_LENGTH)
       : "";
 
-  const gemini = requireGeminiClient(
+  const groq = requireGroqClient(
     "GENERATE_CARD_UNAVAILABLE",
-    "Auto-generate requires GEMINI_API_KEY on the server or a personal key in API Settings. You can still enter your own Practice Question and apply your notes directly.",
+    "Auto-generate requires GROQ_API_KEY on the server or a personal key in API Settings. You can still enter your own Practice Question and apply your notes directly.",
     request
   );
-  if (!gemini.ok) {
-    return gemini.response;
+  if (!groq.ok) {
+    return groq.response;
   }
 
   try {
-    const result = await gemini.ai.models.generateContent({
-      model: gemini.model,
-      contents: buildGenerateCardPrompt(notes, title, practiceQuestion),
-      config: {
-        systemInstruction: buildGenerateCardSystemInstruction(),
-        responseMimeType: "application/json",
-        responseSchema: GENERATED_CARD_SCHEMA,
-        temperature: 0.2,
-      },
+    const rawCompletion = await callGroqChatCompletion({
+      apiKey: groq.apiKey,
+      model: groq.model,
+      systemInstruction: buildGenerateCardSystemInstruction(),
+      userPrompt: buildGenerateCardPrompt(notes, title, practiceQuestion),
+      jsonSchemaGuide: GENERATED_CARD_SCHEMA_GUIDE,
+      temperature: 0.2,
     });
 
-    const conceptCard = parseGeneratedCard(result.text, title, practiceQuestion);
+    const conceptCard = parseGeneratedCard(
+      rawCompletion,
+      title,
+      practiceQuestion
+    );
     return jsonSuccess({ conceptCard });
   } catch (error) {
-    return handleGeminiRouteError(error, {
+    return handleGroqRouteError(error, {
       routeLabel: "api/generate-card",
       rateLimitCode: "GENERATE_CARD_RATE_LIMITED",
       rateLimitMessage:
-        "Gemini rate limit reached while generating the Concept Card. Please wait a moment or enter your practice question manually.",
+        "GroqCloud rate limit reached while generating the Concept Card. Please wait a moment or enter your practice question manually.",
       fallbackCode: "GENERATE_CARD_ERROR",
       fallbackMessage:
         "Could not auto-generate a Concept Card right now. Please try again or enter your practice question manually.",

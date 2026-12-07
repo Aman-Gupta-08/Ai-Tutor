@@ -251,7 +251,7 @@ export default function PlaygroundPage() {
                     : "border-[#EAD5C8] bg-[#FDF2EC] text-[#2C1B14] hover:bg-[#F9E6DC]"
                 }`}
               >
-                {hasPersonalKey ? "🔑 Personal Key Active" : "🔑 Gemini Key"}
+                {hasPersonalKey ? "🔑 Personal Key Active" : "🔑 GroqCloud Key"}
               </button>
               <button
                 type="button"

@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { CONCEPT_CARD } from "@/lib/conceptCard";
 import { SUBJECT_DOMAINS } from "@/lib/subjects";
 import type {
@@ -7,25 +6,9 @@ import type {
   SubjectDomain,
 } from "@/lib/types";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
-
-/**
- * Shared Gemini structured schema fragment for 3-5 Concept Checkpoints.
- */
-export const CHECKPOINTS_ARRAY_SCHEMA: Schema = {
-  type: Type.ARRAY,
-  description:
-    "3 to 5 essential checkpoints that a complete learner explanation must cover.",
-  items: {
-    type: Type.OBJECT,
-    properties: {
-      id: { type: Type.STRING },
-      title: { type: Type.STRING },
-      description: { type: Type.STRING },
-    },
-    required: ["id", "title", "description"],
-  },
-};
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+export const GROQ_CHAT_COMPLETIONS_URL =
+  "https://api.groq.com/openai/v1/chat/completions";
 
 export function jsonSuccess<T>(data: T, status = 200): Response {
   return Response.json(
@@ -71,6 +54,12 @@ export async function parseJsonBody<T>(
   }
 }
 
+function stripJsonCodeFences(text: string): string {
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
 export function parseStructuredJsonObject(
   rawText: string | undefined,
   emptyMessage: string
@@ -78,27 +67,28 @@ export function parseStructuredJsonObject(
   if (!rawText || !rawText.trim()) {
     throw new Error(emptyMessage);
   }
-  const parsed: unknown = JSON.parse(rawText);
+  const cleaned = stripJsonCodeFences(rawText);
+  const parsed: unknown = JSON.parse(cleaned);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("Structured JSON response was not an object.");
   }
   return parsed as Record<string, unknown>;
 }
 
-export function requireGeminiClient(
+export function requireGroqClient(
   unavailableCode: string,
   unavailableMessage: string,
   request?: Request
 ):
   | {
       ok: true;
-      ai: GoogleGenAI;
+      apiKey: string;
       model: string;
       credentialMode: "personal" | "server";
     }
   | { ok: false; response: Response } {
-  const customHeaderKey = request?.headers.get("x-gemini-api-key")?.trim();
-  const serverKey = process.env.GEMINI_API_KEY?.trim();
+  const customHeaderKey = request?.headers.get("x-groq-api-key")?.trim();
+  const serverKey = process.env.GROQ_API_KEY?.trim();
   const apiKey = customHeaderKey || serverKey;
 
   if (!apiKey) {
@@ -110,10 +100,98 @@ export function requireGeminiClient(
 
   return {
     ok: true,
-    ai: new GoogleGenAI({ apiKey }),
-    model: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
+    apiKey,
+    model: process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL,
     credentialMode: customHeaderKey ? "personal" : "server",
   };
+}
+
+interface GroqErrorShape {
+  error?: { message?: string; type?: string; code?: string };
+}
+
+interface GroqChatResponseShape {
+  choices?: Array<{
+    message?: { content?: string | null };
+  }>;
+}
+
+export async function callGroqChatCompletion(params: {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userPrompt: string;
+  jsonSchemaGuide?: string;
+  expectJson?: boolean;
+  temperature?: number;
+  maxTokens?: number;
+  reasoningEffort?: "low" | "medium" | "high";
+  timeoutMs?: number;
+}): Promise<string> {
+  const expectJson = params.expectJson ?? true;
+  const fullSystem = [
+    params.systemInstruction.trim(),
+    expectJson
+      ? [
+          "OUTPUT FORMAT REQUIREMENT: Respond ONLY with a single valid JSON object (no markdown fences, no prose outside JSON).",
+          params.jsonSchemaGuide ? params.jsonSchemaGuide.trim() : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const bodyPayload: Record<string, unknown> = {
+    model: params.model,
+    messages: [
+      { role: "system", content: fullSystem },
+      { role: "user", content: params.userPrompt },
+    ],
+    temperature: params.temperature ?? 0.2,
+    max_completion_tokens: params.maxTokens ?? 4096,
+  };
+
+  if (params.model.includes("gpt-oss")) {
+    bodyPayload.reasoning_effort = params.reasoningEffort ?? "low";
+  }
+
+  if (expectJson) {
+    bodyPayload.response_format = { type: "json_object" };
+  }
+
+  const response = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(bodyPayload),
+    signal: AbortSignal.timeout(params.timeoutMs ?? 25000),
+  });
+
+  if (!response.ok) {
+    let errorMessage = `GroqCloud API returned HTTP ${response.status}.`;
+    try {
+      const errorJson = (await response.json()) as GroqErrorShape;
+      if (errorJson.error?.message) {
+        errorMessage = errorJson.error.message;
+      }
+    } catch {
+      // Fall back to HTTP status text if error body is non-JSON
+    }
+    const err = new Error(errorMessage) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
+  }
+
+  const data = (await response.json()) as GroqChatResponseShape;
+  const content = data.choices?.[0]?.message?.content;
+  if (!content || !content.trim()) {
+    throw new Error("Empty completion returned from GroqCloud API.");
+  }
+  return content;
 }
 
 export function isRateLimitError(error: unknown): boolean {
@@ -125,10 +203,10 @@ export function isRateLimitError(error: unknown): boolean {
     return true;
   }
   const message = typeof errObj.message === "string" ? errObj.message : "";
-  return /\b(429|rate\s*limit|quota|resource_exhausted)\b/i.test(message);
+  return /\b(429|rate\s*limit|quota|tokens\s*per\s*minute)\b/i.test(message);
 }
 
-export function handleGeminiRouteError(
+export function handleGroqRouteError(
   error: unknown,
   options: {
     routeLabel: string;
@@ -138,10 +216,21 @@ export function handleGeminiRouteError(
     fallbackMessage: string;
   }
 ): Response {
-  console.error(`[${options.routeLabel}] Gemini request failed:`, error);
+  console.error(`[${options.routeLabel}] GroqCloud request failed:`, error);
 
   if (isRateLimitError(error)) {
     return jsonError(429, options.rateLimitCode, options.rateLimitMessage);
+  }
+
+  if (error && typeof error === "object") {
+    const status = (error as { status?: unknown }).status;
+    if (status === 401 || status === 403) {
+      return jsonError(
+        401,
+        options.fallbackCode,
+        "Invalid or unauthorized GroqCloud API key. Check GROQ_API_KEY in .env.local or API Settings."
+      );
+    }
   }
 
   return jsonError(502, options.fallbackCode, options.fallbackMessage);

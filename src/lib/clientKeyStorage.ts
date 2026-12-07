@@ -1,6 +1,6 @@
-const SESSION_KEY_STORAGE = "studycrew_gemini_api_key";
+const SESSION_KEY_STORAGE = "studyforge_groq_api_key";
 
-export function getStoredGeminiKey(): string {
+export function getStoredGroqKey(): string {
   if (typeof window === "undefined") {
     return "";
   }
@@ -11,7 +11,7 @@ export function getStoredGeminiKey(): string {
   }
 }
 
-export function setStoredGeminiKey(apiKey: string): void {
+export function setStoredGroqKey(apiKey: string): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -27,7 +27,7 @@ export function setStoredGeminiKey(apiKey: string): void {
   }
 }
 
-export function clearStoredGeminiKey(): void {
+export function clearStoredGroqKey(): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -38,13 +38,19 @@ export function clearStoredGeminiKey(): void {
   }
 }
 
-export function buildGeminiRequestHeaders(): Record<string, string> {
+export function buildGroqRequestHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  const personalKey = getStoredGeminiKey();
+  const personalKey = getStoredGroqKey();
   if (personalKey) {
-    headers["x-gemini-api-key"] = personalKey;
+    headers["x-groq-api-key"] = personalKey;
   }
   return headers;
 }
+
+// Backward-compatible exports for existing internal components
+export const getStoredGeminiKey = getStoredGroqKey;
+export const setStoredGeminiKey = setStoredGroqKey;
+export const clearStoredGeminiKey = clearStoredGroqKey;
+export const buildGeminiRequestHeaders = buildGroqRequestHeaders;
