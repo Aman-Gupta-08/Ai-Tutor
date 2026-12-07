@@ -1,20 +1,25 @@
 import { CONCEPT_CARD, formatWorkedSolution } from "./conceptCard";
+import { buildWhiteboardFromCard } from "./subjects";
 import type {
   ChatMessage,
   ConceptCardData,
+  EvaluationStatus,
   GeminiTutorResponse,
   RunState,
   RunSummary,
+  StudyActionMode,
   TutorAction,
   UnderstandingLabel,
+  WhiteboardData,
 } from "./types";
 
 export const MAX_TURNS = 3;
-export const DEFAULT_MAX_HINTS = 2;
+export const MAX_HINTS = 3;
+export const DEFAULT_MAX_HINTS = MAX_HINTS;
 export const CLARIFICATION_MAX_HINTS = 1;
 
 export const STUDY_ONLY_REDIRECT_REPLY =
-  "Please stay focused on your study work! Let's get back to the question.";
+  "Please stay focused on your topic! Let's get back to your study question.";
 
 export type RunStateErrorCode =
   | "RUN_ALREADY_COMPLETED"
@@ -79,19 +84,25 @@ function resolveWorkedSolution(conceptCard: ConceptCardData): string {
 /**
  * Returns a clean initial RunState for starting or resetting a tutoring run.
  */
-export function createInitialRunState(): RunState {
+export function createInitialRunState(
+  activeAction: StudyActionMode = "solve"
+): RunState {
   return {
     turnCount: 0,
     hintCount: 0,
+    hintsUsed: 0,
     clarificationUsed: false,
     isCompleted: false,
+    autoRevealed: false,
+    activeAction,
+    whiteboard: null,
     messages: [],
     summary: null,
   };
 }
 
 /**
- * Returns the hint cap for the run (1 if Turn-1 neutral clarification was used, else 2).
+ * Returns the hint cap for the run (1 if Turn-1 neutral clarification was used, else MAX_HINTS = 3).
  */
 export function getMaxHints(clarificationUsed: boolean): number {
   return clarificationUsed ? CLARIFICATION_MAX_HINTS : DEFAULT_MAX_HINTS;
@@ -146,6 +157,7 @@ function getActionBadge(
       return "Clarifying Question";
     case "hint_1":
     case "hint_2":
+    case "hint_3":
       return `Hint ${hintCount} of ${maxHints}`;
     case "reveal_solution":
       return "Worked Solution";
@@ -183,21 +195,29 @@ function buildSolutionRevealState(
   learnerContent: string,
   explanation: string,
   conceptCard: ConceptCardData,
-  nextStep?: string
+  nextStep?: string,
+  whiteboardOverride?: WhiteboardData | null
 ): RunState {
   const maxHints = getMaxHints(currentState.clarificationUsed);
+  const hintsUsed = currentState.hintsUsed ?? currentState.hintCount;
+  const fullWhiteboard = whiteboardOverride ?? buildWhiteboardFromCard(conceptCard);
   const summary: RunSummary = {
     label: "Getting Started",
     explanation,
     nextStep: nextStep?.trim() || DEFAULT_NEXT_STEP_BY_LABEL["Getting Started"],
     workedSolutionRevealed: true,
+    autoRevealed: true,
   };
 
   return {
     turnCount: newTurnCount,
     hintCount: currentState.hintCount,
+    hintsUsed,
     clarificationUsed: currentState.clarificationUsed,
     isCompleted: true,
+    autoRevealed: true,
+    activeAction: currentState.activeAction,
+    whiteboard: fullWhiteboard,
     messages: appendTurnMessages(
       currentState.messages,
       learnerContent,
@@ -434,7 +454,7 @@ export function advanceRunState(
     };
   }
 
-  // 10. Partial or incorrect on Turn 1 or Turn 2 advances hintCount up to maxHints (1 or 2).
+  // 10. Partial or incorrect advances hints up to maxHints (default 3).
   if (currentState.hintCount >= maxHints) {
     return buildSolutionRevealState(
       currentState,
@@ -443,31 +463,262 @@ export function advanceRunState(
       aiResponse.summary_explanation.trim() ||
         `The hint budget for this run was reached before completing "${conceptCard.title}", so the worked reference solution was revealed.`,
       conceptCard,
-      aiResponse.next_step_recommendation
+      aiResponse.next_step_recommendation,
+      aiResponse.whiteboard
     );
   }
 
   const newHintCount = currentState.hintCount + 1;
-  const nextHintAction: TutorAction = newHintCount === 1 ? "hint_1" : "hint_2";
+  const nextHintAction: TutorAction =
+    newHintCount === 1 ? "hint_1" : newHintCount === 2 ? "hint_2" : "hint_3";
   const firstCheckpoint =
     conceptCard.checkpoints[0]?.title ?? "the first checkpoint";
   const secondCheckpoint =
     conceptCard.checkpoints[1]?.title ?? "the next checkpoint";
+  const thirdCheckpoint =
+    conceptCard.checkpoints[2]?.title ?? secondCheckpoint;
   const defaultHintReply =
     nextHintAction === "hint_1"
       ? `Hint 1: Review "${firstCheckpoint}" in the Concept Card notes and apply it to the practice question.`
-      : `Hint 2: Focus on "${secondCheckpoint}" and trace how the core rule changes the state or outcome.`;
+      : nextHintAction === "hint_2"
+        ? `Hint 2: Focus on "${secondCheckpoint}" and trace how the core rule changes the state or outcome.`
+        : `Hint 3: Connect "${thirdCheckpoint}" directly to the final outcome before checking your answer again.`;
 
   return {
     turnCount: newTurnCount,
     hintCount: newHintCount,
+    hintsUsed: newHintCount,
     clarificationUsed: currentState.clarificationUsed,
     isCompleted: false,
+    autoRevealed: false,
+    activeAction: currentState.activeAction,
+    whiteboard: aiResponse.whiteboard ?? currentState.whiteboard ?? null,
     messages: appendTurnMessages(
       currentState.messages,
       trimmedMessage,
       aiResponse.tutor_reply.trim() || defaultHintReply,
       getActionBadge(nextHintAction, newHintCount, maxHints)
+    ),
+    summary: null,
+  };
+}
+
+export interface SimpleAnswerTransitionParams {
+  currentState: RunState;
+  learnerMessage: string;
+  actionMode?: StudyActionMode;
+  explainFullAnswer?: boolean;
+  evaluation?: EvaluationStatus;
+  tutorReply?: string;
+  summaryExplanation?: string;
+  nextStep?: string;
+  topic?: ConceptCardData;
+  whiteboardOverride?: WhiteboardData | null;
+}
+
+/**
+ * 3-Hint Auto-Reveal state transition for the simplified 4-action Whiteboard study workspace.
+ * - Non-study / off-topic / empty / injection inputs leave `hintsUsed` unchanged and redirect cleanly.
+ * - Correct answers complete the run with "Demonstrated Understanding" and praise.
+ * - Incorrect/partial answers increment `hintsUsed` (1 -> 2 -> 3) with progressive hints.
+ * - When `hintsUsed === 3` and the answer is still not solved (or "Explain Full Answer" is triggered),
+ *   automatically sets `autoRevealed = true`, `isCompleted = true`, and sends the full step-by-step
+ *   breakdown to `whiteboard`.
+ */
+export function advanceSimpleStudyState(
+  params: SimpleAnswerTransitionParams
+): RunState {
+  const {
+    currentState,
+    learnerMessage,
+    actionMode = currentState.activeAction ?? "solve",
+    explainFullAnswer = false,
+    evaluation,
+    tutorReply,
+    summaryExplanation,
+    nextStep,
+    topic = CONCEPT_CARD,
+    whiteboardOverride,
+  } = params;
+
+  const hintsUsed = currentState.hintsUsed ?? currentState.hintCount;
+  const trimmed = learnerMessage.trim();
+
+  if (explainFullAnswer || isPlainShowSolutionRequest(trimmed)) {
+    const label = trimmed && !isPromptInjection(trimmed) ? trimmed : "Explain Full Answer";
+    const fullBoard = whiteboardOverride ?? buildWhiteboardFromCard(topic);
+    return {
+      turnCount: currentState.turnCount + 1,
+      hintCount: hintsUsed,
+      hintsUsed,
+      clarificationUsed: false,
+      isCompleted: true,
+      autoRevealed: true,
+      activeAction: actionMode,
+      whiteboard: fullBoard,
+      messages: appendTurnMessages(
+        currentState.messages,
+        label,
+        resolveWorkedSolution(topic),
+        "Worked Solution"
+      ),
+      summary: {
+        label: "Getting Started",
+        explanation:
+          summaryExplanation?.trim() ||
+          `Complete worked breakdown revealed on the Whiteboard for "${topic.title}".`,
+        nextStep: nextStep?.trim() || DEFAULT_NEXT_STEP_BY_LABEL["Getting Started"],
+        workedSolutionRevealed: true,
+        autoRevealed: true,
+      },
+    };
+  }
+
+  // Off-topic / empty / injection inputs never consume a hint.
+  if (
+    trimmed.length === 0 ||
+    isPromptInjection(trimmed) ||
+    isNonStudyOrEntertainment(trimmed) ||
+    evaluation === "off_topic" ||
+    evaluation === "injection"
+  ) {
+    return {
+      turnCount: currentState.turnCount + 1,
+      hintCount: hintsUsed,
+      hintsUsed,
+      clarificationUsed: false,
+      isCompleted: false,
+      autoRevealed: false,
+      activeAction: actionMode,
+      whiteboard: currentState.whiteboard ?? null,
+      messages: appendTurnMessages(
+        currentState.messages,
+        trimmed || "(Empty message)",
+        STUDY_ONLY_REDIRECT_REPLY,
+        "Redirect"
+      ),
+      summary: currentState.summary,
+    };
+  }
+
+  if (currentState.isCompleted) {
+    throw new RunStateError(
+      "RUN_ALREADY_COMPLETED",
+      "This run has ended. Start a new question or topic to continue."
+    );
+  }
+
+  // Explain mode renders Whiteboard steps cleanly without consuming hint budget.
+  if (actionMode === "explain") {
+    const board = whiteboardOverride ?? buildWhiteboardFromCard(topic);
+    return {
+      turnCount: currentState.turnCount + 1,
+      hintCount: hintsUsed,
+      hintsUsed,
+      clarificationUsed: false,
+      isCompleted: currentState.isCompleted,
+      autoRevealed: false,
+      activeAction: "explain",
+      whiteboard: board,
+      messages: appendTurnMessages(
+        currentState.messages,
+        trimmed,
+        tutorReply?.trim() ||
+          `Here is the step-by-step Whiteboard breakdown for "${topic.title}".`,
+        "Explain Me"
+      ),
+      summary: currentState.summary,
+    };
+  }
+
+  if (evaluation === "correct") {
+    const successReply =
+      tutorReply?.trim() ||
+      `Great work! You nailed "${topic.title}" with Demonstrated Understanding.`;
+    return {
+      turnCount: currentState.turnCount + 1,
+      hintCount: hintsUsed,
+      hintsUsed,
+      clarificationUsed: false,
+      isCompleted: true,
+      autoRevealed: false,
+      activeAction: actionMode,
+      whiteboard:
+        whiteboardOverride ??
+        currentState.whiteboard ??
+        buildWhiteboardFromCard(topic),
+      messages: appendTurnMessages(
+        currentState.messages,
+        trimmed,
+        successReply,
+        "Complete"
+      ),
+      summary: {
+        label: "Demonstrated Understanding",
+        explanation:
+          summaryExplanation?.trim() ||
+          `You solved "${topic.title}" accurately (${hintsUsed} hint${hintsUsed === 1 ? "" : "s"} used).`,
+        nextStep:
+          nextStep?.trim() ||
+          DEFAULT_NEXT_STEP_BY_LABEL["Demonstrated Understanding"],
+        workedSolutionRevealed: false,
+        autoRevealed: false,
+      },
+    };
+  }
+
+  // When all 3 hints are already used (hintsUsed === 3) and still unsolved -> auto-reveal solution & Whiteboard.
+  if (hintsUsed >= MAX_HINTS) {
+    const fullBoard = whiteboardOverride ?? buildWhiteboardFromCard(topic);
+    return {
+      turnCount: currentState.turnCount + 1,
+      hintCount: MAX_HINTS,
+      hintsUsed: MAX_HINTS,
+      clarificationUsed: false,
+      isCompleted: true,
+      autoRevealed: true,
+      activeAction: actionMode,
+      whiteboard: fullBoard,
+      messages: appendTurnMessages(
+        currentState.messages,
+        trimmed,
+        resolveWorkedSolution(topic),
+        "Auto-Revealed Solution"
+      ),
+      summary: {
+        label: "Getting Started",
+        explanation:
+          summaryExplanation?.trim() ||
+          `After ${MAX_HINTS} progressive hints on "${topic.title}", the complete worked solution and Whiteboard steps were automatically revealed.`,
+        nextStep: nextStep?.trim() || DEFAULT_NEXT_STEP_BY_LABEL["Getting Started"],
+        workedSolutionRevealed: true,
+        autoRevealed: true,
+      },
+    };
+  }
+
+  // Incorrect / partial attempt increments hintsUsed (1 -> 2 -> 3) with progressive hint.
+  const nextHintsUsed = hintsUsed + 1;
+  const targetCheckpoint =
+    topic.checkpoints[Math.min(nextHintsUsed - 1, topic.checkpoints.length - 1)];
+  const fallbackHint = targetCheckpoint
+    ? `Hint ${nextHintsUsed} of ${MAX_HINTS}: Check "${targetCheckpoint.title}" — ${targetCheckpoint.description}`
+    : `Hint ${nextHintsUsed} of ${MAX_HINTS}: Re-read the key rule in your study notes and trace step ${nextHintsUsed}.`;
+
+  return {
+    turnCount: currentState.turnCount + 1,
+    hintCount: nextHintsUsed,
+    hintsUsed: nextHintsUsed,
+    clarificationUsed: false,
+    isCompleted: false,
+    autoRevealed: false,
+    activeAction: actionMode,
+    whiteboard: whiteboardOverride ?? currentState.whiteboard ?? null,
+    messages: appendTurnMessages(
+      currentState.messages,
+      trimmed,
+      tutorReply?.trim() || fallbackHint,
+      `Hint ${nextHintsUsed} of ${MAX_HINTS}`
     ),
     summary: null,
   };

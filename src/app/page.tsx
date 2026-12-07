@@ -1,333 +1,658 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { CrewDemoShowcase } from "@/components/CrewDemoShowcase";
-import { CustomTopicModal } from "@/components/CustomTopicModal";
-import { HomeNavbar } from "@/components/HomeNavbar";
+import { useEffect, useMemo, useState } from "react";
+import { GeminiKeyModal } from "@/components/GeminiKeyModal";
+import { StudyCoachPane } from "@/components/StudyCoachPane";
 import { StudyCrewAvatar } from "@/components/StudyCrewAvatar";
-import { STUDY_CREW, type StudyCrewId } from "@/lib/studyCrew";
-import { SUBJECT_PRESETS } from "@/lib/subjects";
-import type { ConceptCardData, SubjectDomain } from "@/lib/types";
+import { WhiteboardPane } from "@/components/WhiteboardPane";
+import {
+  buildGeminiRequestHeaders,
+  getStoredGeminiKey,
+} from "@/lib/clientKeyStorage";
+import { createInitialRunState } from "@/lib/stateMachine";
+import {
+  buildCustomSubjectCard,
+  buildWhiteboardFromCard,
+  DEFAULT_SUBJECT_CARD,
+  getDefaultExampleForSubject,
+  SUBJECT_DOMAINS,
+  SUBJECT_PRESETS,
+} from "@/lib/subjects";
+import type {
+  ConceptCardData,
+  RunState,
+  SubjectDomain,
+  WhiteboardData,
+} from "@/lib/types";
 
-const SUBJECT_FILTER_PILLS: readonly Exclude<SubjectDomain, "Custom Notes">[] =
-  [
-    "DSA & Coding",
-    "Mathematics",
-    "Physics",
-    "Chemistry",
-    "Biology",
-    "History",
-    "Geography",
-  ];
+const SUBJECT_PILLS: readonly Exclude<SubjectDomain, "Custom Notes">[] = [
+  "DSA & Coding",
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "History",
+  "Geography",
+];
 
-const CUSTOM_TOPIC_STORAGE_KEY = "ai_tutor_custom_topic";
+interface TutorEndpointResponse {
+  success: boolean;
+  data?: {
+    state: RunState;
+    hintsUsed?: number;
+    autoRevealed?: boolean;
+    isOffTopic?: boolean;
+    tutorReply?: string;
+    whiteboard?: WhiteboardData;
+  };
+  error?: { code?: string; message?: string };
+}
 
-const HOW_IT_WORKS_STEPS = [
-  {
-    step: "01",
-    title: "Speak, Type, or Paste Notes",
-    description:
-      "Start with Binary Search, use voice dictation or text, pick from 8 presets, or paste lecture notes—with default Gemini or your own key.",
-    accent: "bg-[#FFF1EC] text-[#C84B2C] border-[#FFD5C8]",
-    crewId: "pixel" as StudyCrewId,
-  },
-  {
-    step: "02",
-    title: "Draw & Reason in 3 Socratic Turns",
-    description:
-      "Sketch steps on the shared whiteboard while Mochi and Jelly diagnose your reasoning—nudging with up to 2 progressive hints without spoiling answers.",
-    accent: "bg-violet-50 text-violet-700 border-violet-200",
-    crewId: "jelly" as StudyCrewId,
-  },
-  {
-    step: "03",
-    title: "Unlock Visual Playback & Summary",
-    description:
-      "Complete your run (or click Show Solution) to unlock animated AlgoVision step playback, tutor ink traces, and an evidence-based summary.",
-    accent: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    crewId: "nimbus" as StudyCrewId,
-  },
-] as const;
+interface TopicToolsEndpointResponse {
+  success: boolean;
+  data?: {
+    toolType: string;
+    question: string;
+    studyTopic: ConceptCardData;
+    whiteboard?: WhiteboardData;
+  };
+  error?: { code?: string; message?: string };
+}
 
-const SUBJECT_BADGE_COLORS: Record<string, string> = {
-  "DSA & Coding": "bg-[#FFF1EC] text-[#C84B2C]",
-  Mathematics: "bg-violet-100 text-violet-800",
-  Physics: "bg-blue-100 text-blue-800",
-  Chemistry: "bg-teal-100 text-teal-800",
-  Biology: "bg-emerald-100 text-emerald-800",
-  History: "bg-amber-100 text-amber-900",
-  Geography: "bg-sky-100 text-sky-800",
-  "Custom Notes": "bg-slate-100 text-slate-800",
-};
+export default function SimpleWhiteboardStudyPage() {
+  const [selectedSubject, setSelectedSubject] =
+    useState<SubjectDomain>("DSA & Coding");
+  const [activeTopic, setActiveTopic] =
+    useState<ConceptCardData>(DEFAULT_SUBJECT_CARD);
+  const [userNotes, setUserNotes] = useState("");
+  const [runState, setRunState] = useState<RunState>(() =>
+    createInitialRunState("solve")
+  );
+  const [whiteboardData, setWhiteboardData] = useState<WhiteboardData | null>(
+    () => DEFAULT_SUBJECT_CARD.whiteboard ?? buildWhiteboardFromCard(DEFAULT_SUBJECT_CARD)
+  );
+  const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(false);
 
-export default function TinycrewHomePage() {
-  const router = useRouter();
-  const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [draftMessage, setDraftMessage] = useState("");
+  const [isLoadingTutor, setIsLoadingTutor] = useState(false);
+  const [isLoadingTool, setIsLoadingTool] = useState(false);
+  const [offTopicWarning, setOffTopicWarning] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  function launchPlaygroundWithCard(card: ConceptCardData) {
-    try {
-      window.sessionStorage.setItem(
-        CUSTOM_TOPIC_STORAGE_KEY,
-        JSON.stringify(card)
-      );
-    } catch {
-      // Ignore storage failures when private mode restricts sessionStorage
+  // Mobile pane tab ("whiteboard" vs "coach")
+  const [mobileTab, setMobileTab] = useState<"whiteboard" | "coach">(
+    "whiteboard"
+  );
+
+  // "+ Add Topic" Modal state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState<SubjectDomain>("DSA & Coding");
+  const [newTopicName, setNewTopicName] = useState("");
+  const [newTopicNotes, setNewTopicNotes] = useState("");
+  const [isCreatingTopic, setIsCreatingTopic] = useState(false);
+  const [addModalError, setAddModalError] = useState<string | null>(null);
+
+  // Optional Gemini key modal
+  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
+  const [hasPersonalKey, setHasPersonalKey] = useState(false);
+
+  useEffect(() => {
+    setHasPersonalKey(Boolean(getStoredGeminiKey()));
+  }, []);
+
+  const subjectExamples = useMemo(
+    () => SUBJECT_PRESETS.filter((preset) => preset.subject === selectedSubject),
+    [selectedSubject]
+  );
+
+  function loadTopicIntoWorkspace(
+    topic: ConceptCardData,
+    options: { notes?: string; openWhiteboard?: boolean } = {}
+  ) {
+    setActiveTopic(topic);
+    if (options.notes !== undefined) {
+      setUserNotes(options.notes);
     }
-    setIsCustomModalOpen(false);
-    router.push("/playground?custom=1");
+    setRunState(createInitialRunState("solve"));
+    setWhiteboardData(topic.whiteboard ?? buildWhiteboardFromCard(topic));
+    setIsWhiteboardOpen(Boolean(options.openWhiteboard));
+    setDraftMessage("");
+    setOffTopicWarning(null);
+    setErrorMessage(null);
+  }
+
+  function handleSelectSubject(subject: Exclude<SubjectDomain, "Custom Notes">) {
+    setSelectedSubject(subject);
+    const defaultTopic = getDefaultExampleForSubject(subject);
+    loadTopicIntoWorkspace(defaultTopic, { notes: "", openWhiteboard: false });
+  }
+
+  async function callTutorAction(params: {
+    action: "explain" | "check_answer" | "explain_full";
+    learnerMessage: string;
+    clearDraftOnSuccess?: boolean;
+  }) {
+    if (isLoadingTutor || isLoadingTool) {
+      return;
+    }
+
+    setIsLoadingTutor(true);
+    setErrorMessage(null);
+    setOffTopicWarning(null);
+
+    try {
+      const response = await fetch("/api/tutor", {
+        method: "POST",
+        headers: buildGeminiRequestHeaders(),
+        body: JSON.stringify({
+          action: params.action,
+          learnerMessage: params.learnerMessage,
+          activeTopic,
+          runState,
+        }),
+      });
+
+      const payload = (await response.json()) as TutorEndpointResponse;
+      if (!response.ok || !payload.success || !payload.data?.state) {
+        setErrorMessage(
+          payload.error?.message ||
+            "Could not reach the Study Coach right now. Please try again."
+        );
+        return;
+      }
+
+      const { state, whiteboard, isOffTopic, tutorReply, autoRevealed } =
+        payload.data;
+      setRunState(state);
+
+      if (isOffTopic) {
+        setOffTopicWarning(
+          tutorReply ||
+            "Please stay focused on your topic! Let's get back to studying."
+        );
+      }
+
+      if (whiteboard) {
+        setWhiteboardData(whiteboard);
+      }
+      if (params.action === "explain" || params.action === "explain_full" || autoRevealed || state.autoRevealed) {
+        setIsWhiteboardOpen(true);
+      }
+
+      if (params.clearDraftOnSuccess) {
+        setDraftMessage("");
+      }
+    } catch {
+      setErrorMessage(
+        "Network error contacting /api/tutor. Please check your connection."
+      );
+    } finally {
+      setIsLoadingTutor(false);
+    }
+  }
+
+  async function callTopicTool(toolType: "quiz_me" | "similar_question") {
+    if (isLoadingTutor || isLoadingTool) {
+      return;
+    }
+
+    setIsLoadingTool(true);
+    setErrorMessage(null);
+    setOffTopicWarning(null);
+
+    try {
+      const response = await fetch("/api/topic-tools", {
+        method: "POST",
+        headers: buildGeminiRequestHeaders(),
+        body: JSON.stringify({
+          toolType,
+          subject: activeTopic.subject ?? selectedSubject,
+          topicName: activeTopic.title,
+          userNotes,
+          activeTopic,
+        }),
+      });
+
+      const payload = (await response.json()) as TopicToolsEndpointResponse;
+      if (!response.ok || !payload.success || !payload.data?.studyTopic) {
+        setErrorMessage(
+          payload.error?.message ||
+            "Could not generate a new question right now. Please try again."
+        );
+        return;
+      }
+
+      loadTopicIntoWorkspace(payload.data.studyTopic, {
+        openWhiteboard: false,
+      });
+    } catch {
+      setErrorMessage(
+        "Network error contacting /api/topic-tools. Please try again."
+      );
+    } finally {
+      setIsLoadingTool(false);
+    }
+  }
+
+  async function handleCreateTopic() {
+    if (!newTopicName.trim() && !newTopicNotes.trim()) {
+      setAddModalError(
+        "Please enter a topic name or paste your study notes to start."
+      );
+      return;
+    }
+
+    setIsCreatingTopic(true);
+    setAddModalError(null);
+
+    try {
+      const response = await fetch("/api/topic-tools", {
+        method: "POST",
+        headers: buildGeminiRequestHeaders(),
+        body: JSON.stringify({
+          toolType: "add_topic",
+          subject: newSubject,
+          topicName: newTopicName.trim(),
+          userNotes: newTopicNotes.trim(),
+        }),
+      });
+
+      const payload = (await response.json()) as TopicToolsEndpointResponse;
+      if (!response.ok || !payload.success || !payload.data?.studyTopic) {
+        setAddModalError(
+          payload.error?.message ||
+            "Could not generate your topic automatically right now."
+        );
+        return;
+      }
+
+      setSelectedSubject(newSubject);
+      loadTopicIntoWorkspace(payload.data.studyTopic, {
+        notes: newTopicNotes.trim(),
+        openWhiteboard: true,
+      });
+      setIsAddModalOpen(false);
+      setNewTopicName("");
+      setNewTopicNotes("");
+    } catch {
+      setAddModalError(
+        "Network error contacting /api/topic-tools. Try checking your Gemini key or internet connection."
+      );
+    } finally {
+      setIsCreatingTopic(false);
+    }
+  }
+
+  function handleOfflineFallbackTopic() {
+    if (!newTopicName.trim() && !newTopicNotes.trim()) {
+      setAddModalError("Please enter a topic name or study notes first.");
+      return;
+    }
+    const card = buildCustomSubjectCard({
+      title: newTopicName || "Custom Study Topic",
+      notes: newTopicNotes || newTopicName,
+      practiceQuestion: `Explain the core rules and walk through an example for ${newTopicName.trim() || "your study notes"}.`,
+      subject: newSubject,
+    });
+    setSelectedSubject(newSubject);
+    loadTopicIntoWorkspace(card, {
+      notes: newTopicNotes.trim(),
+      openWhiteboard: true,
+    });
+    setIsAddModalOpen(false);
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
-      <HomeNavbar />
-
-      <section className="mx-auto max-w-6xl px-4 pt-10 pb-10 md:px-6 md:pt-14 md:pb-12 lg:px-8 lg:pt-16">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs">
-            <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-            Teach, Don&apos;t Tell · Socratic 3-Turn Study Platform
-          </span>
-
-          <h1 className="mt-5 text-3xl leading-[1.12] font-extrabold tracking-tight text-slate-900 md:text-5xl lg:text-6xl">
-            Master Any Subject With Your{" "}
-            <span className="bg-gradient-to-r from-[#FF7A59] via-[#8B5CF6] to-[#2563EB] bg-clip-text text-transparent">
-              3D AI Study Crew
-            </span>
-          </h1>
-
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base lg:text-lg">
-            Speak or type your reasoning across 3 Socratic turns while drawing on
-            a shared whiteboard with live AlgoVision tutor ink—zero login
-            required, with optional personal Gemini key support.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            {SUBJECT_FILTER_PILLS.map((subject) => (
-              <Link
-                key={subject}
-                href={`/playground?subject=${encodeURIComponent(subject)}`}
-                className="inline-flex min-h-12 items-center rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700"
-              >
-                {subject}
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <CrewDemoShowcase onOpenCustomModal={() => setIsCustomModalOpen(true)} />
-      </section>
-
-      <section className="mx-auto max-w-6xl p-4 py-10 md:p-6 md:py-12 lg:p-8">
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Meet Your 5-Member AI Study Crew
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Every companion owns a distinct pedagogical role—from Socratic
-            questioning to AlgoVision visual traces and study-only guardrails.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {STUDY_CREW.map((member) => (
-            <div
-              key={member.id}
-              className="group flex flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_40px_rgba(0,0,0,0.07)] md:p-5"
-            >
+    <div className="min-h-screen bg-[#FFF8F4] text-[#2B1E16]">
+      {/* Clean Beginner-Friendly Top Bar & Subject Pills */}
+      <header className="border-b border-[#EAD5C8] bg-white">
+        <div className="mx-auto max-w-7xl space-y-3 px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <StudyCrewAvatar memberId="mochi" size="md" />
               <div>
-                <div
-                  className={`inline-flex rounded-2xl border p-3 transition-transform duration-300 group-hover:scale-105 ${member.softBgClass} ${member.borderClass}`}
-                >
-                  <StudyCrewAvatar memberId={member.id} size="lg" />
-                </div>
-
-                <div className="mt-4">
-                  <h3 className="text-base font-extrabold text-slate-900">
-                    {member.name}
-                  </h3>
-                  <span
-                    className={`mt-1 inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${member.badgeClass}`}
-                  >
-                    {member.role}
-                  </span>
-                </div>
-
-                <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                  {member.tagline}
-                </p>
-              </div>
-
-              <Link
-                href={`/playground?subject=${encodeURIComponent(member.recommendedSubject)}`}
-                className="mt-4 inline-flex min-h-12 items-center rounded-xl px-1 text-xs font-bold text-slate-800 transition group-hover:text-blue-600"
-              >
-                Try {member.recommendedSubject} →
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        id="how-it-works"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 md:px-6 md:py-12 lg:px-8"
-      >
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            How StudyCrew Works
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Application-enforced limits keep every 3-turn session focused,
-            spoiler-free, and measurable.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-5 lg:flex-row">
-          {HOW_IT_WORKS_STEPS.map((item) => (
-            <div
-              key={item.step}
-              className="tinycrew-card flex flex-1 flex-col justify-between p-4 md:p-6"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-3 py-1 font-mono text-xs font-extrabold ${item.accent}`}
-                  >
-                    Step {item.step}
-                  </span>
-                  <StudyCrewAvatar memberId={item.crewId} size="md" />
-                </div>
-                <h3 className="mt-4 text-base font-extrabold text-slate-900">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  {item.description}
+                <h1 className="text-lg font-extrabold tracking-tight text-[#2B1E16] sm:text-xl">
+                  StudyCrew <span className="text-[#D96B43]">AI</span>
+                </h1>
+                <p className="text-xs text-[#6E5347]">
+                  Pick a subject or add your own topic — learn with Whiteboard
+                  visuals &amp; 3-Hint coaching
                 </p>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      <section
-        id="subjects"
-        className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10 md:px-6 md:py-12 lg:px-8"
-      >
-        <div className="mb-8 flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Jump Straight Into a Study Session
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Launch any curated subject preset or generate an interactive card
-              from your own notes.
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsKeyModalOpen(true)}
+                className={`min-h-11 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  hasPersonalKey
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : "border-[#EAD5C8] bg-[#FFF8F4] text-[#2B1E16] hover:bg-[#FDF2EC]"
+                }`}
+              >
+                {hasPersonalKey ? "🔑 Personal Key" : "🔑 Gemini Key"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAddModalError(null);
+                  setNewSubject(selectedSubject);
+                  setIsAddModalOpen(true);
+                }}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-[#D96B43] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#C85B32] focus:outline-none focus:ring-2 focus:ring-[#D96B43] focus:ring-offset-2"
+              >
+                + Add Topic
+              </button>
+            </div>
           </div>
-          <Link
-            href="/playground"
-            className="inline-flex min-h-12 items-center rounded-full border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
-          >
-            Open Full Workspace →
-          </Link>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Subject Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E2D8] pt-3">
+            <div
+              role="group"
+              aria-label="Study subjects"
+              className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:pb-0"
+            >
+              {SUBJECT_PILLS.map((subject) => {
+                const active = selectedSubject === subject;
+                return (
+                  <button
+                    key={subject}
+                    type="button"
+                    onClick={() => handleSelectSubject(subject)}
+                    className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 py-2 text-xs font-bold transition ${
+                      active
+                        ? "bg-[#2B1E16] text-white shadow-2xs"
+                        : "border border-[#EAD5C8] bg-[#FFF8F4] text-[#2B1E16] hover:border-[#D96B43] hover:bg-[#FDF2EC]"
+                    }`}
+                  >
+                    {subject}
+                  </button>
+                );
+              })}
+            </div>
+
+            {subjectExamples.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-[#6E5347]">
+                  Example:
+                </span>
+                {subjectExamples.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      loadTopicIntoWorkspace(preset, {
+                        notes: "",
+                        openWhiteboard: false,
+                      })
+                    }
+                    className={`min-h-9 cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                      activeTopic.id === preset.id
+                        ? "border-[#D96B43] bg-[#FDF2EC] text-[#C85B32]"
+                        : "border-[#EAD5C8] bg-white text-[#5B4236] hover:bg-[#FFF8F4]"
+                    }`}
+                  >
+                    {preset.title.split("(")[0].trim()}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Tab Toggle (<1024px) */}
+      <div className="mx-auto max-w-7xl px-4 pt-4 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Mobile workspace view switcher"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#EAD5C8] bg-white p-1.5 shadow-2xs"
+        >
           <button
             type="button"
-            onClick={() => setIsCustomModalOpen(true)}
-            className="group flex min-h-12 cursor-pointer flex-col justify-between rounded-3xl border-2 border-dashed border-blue-300 bg-gradient-to-br from-blue-50/80 to-white p-4 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 md:p-6"
+            role="tab"
+            aria-selected={mobileTab === "whiteboard"}
+            onClick={() => setMobileTab("whiteboard")}
+            className={`min-h-12 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+              mobileTab === "whiteboard"
+                ? "bg-[#D96B43] text-white shadow-2xs"
+                : "text-[#5B4236] hover:bg-[#FFF8F4]"
+            }`}
           >
-            <div>
-              <span className="inline-flex items-center rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white">
-                + Paste Your Own Notes / Problem
-              </span>
-              <h3 className="mt-3 text-base font-extrabold text-slate-900">
-                Custom AI Study Card Generator
-              </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                Paste any equation, code snippet, chemical reaction, or lecture
-                notes to generate checkpoints and AlgoVision steps.
-              </p>
-            </div>
-            <span className="mt-4 text-xs font-bold text-blue-700 group-hover:underline">
-              Create Custom Session →
-            </span>
+            🎨 Whiteboard / Question
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === "coach"}
+            onClick={() => setMobileTab("coach")}
+            className={`min-h-12 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+              mobileTab === "coach"
+                ? "bg-[#D96B43] text-white shadow-2xs"
+                : "text-[#5B4236] hover:bg-[#FFF8F4]"
+            }`}
+          >
+            💬 Coach / Answer
+          </button>
+        </div>
+      </div>
 
-          {SUBJECT_PRESETS.map((preset) => {
-            const subjectLabel = preset.subject ?? "Custom Notes";
-            const badgeStyle =
-              SUBJECT_BADGE_COLORS[subjectLabel] ??
-              "bg-slate-100 text-slate-800";
-            return (
+      {/* Main Two-Pane Study Workspace */}
+      <main className="mx-auto max-w-7xl px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:pb-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+          <div
+            className={`min-w-0 lg:block lg:w-[55%] ${
+              mobileTab === "whiteboard" ? "block" : "hidden"
+            }`}
+          >
+            <WhiteboardPane
+              activeTopic={activeTopic}
+              userNotes={userNotes}
+              whiteboardData={whiteboardData}
+              isWhiteboardOpen={isWhiteboardOpen}
+              onOpenWhiteboard={() => setIsWhiteboardOpen(true)}
+              onSimilarQuestion={() => void callTopicTool("similar_question")}
+              isLoadingTool={isLoadingTool}
+              autoRevealed={Boolean(runState.autoRevealed)}
+            />
+          </div>
+
+          <div
+            className={`min-w-0 lg:block lg:w-[45%] ${
+              mobileTab === "coach" ? "block" : "hidden"
+            }`}
+          >
+            <StudyCoachPane
+              activeTopic={activeTopic}
+              runState={runState}
+              draftMessage={draftMessage}
+              onDraftChange={setDraftMessage}
+              onExplainMe={() => {
+                setMobileTab("whiteboard");
+                void callTutorAction({
+                  action: "explain",
+                  learnerMessage: "explain me",
+                });
+              }}
+              onQuizMe={() => void callTopicTool("quiz_me")}
+              onSimilarQuestion={() => void callTopicTool("similar_question")}
+              onNeedHint={() =>
+                void callTutorAction({
+                  action: "check_answer",
+                  learnerMessage:
+                    draftMessage.trim() || "I need a hint on this question.",
+                })
+              }
+              onSubmitAnswer={() =>
+                void callTutorAction({
+                  action: "check_answer",
+                  learnerMessage: draftMessage,
+                  clearDraftOnSuccess: true,
+                })
+              }
+              onExplainFullAnswer={() =>
+                void callTutorAction({
+                  action: "explain_full",
+                  learnerMessage: "",
+                })
+              }
+              onResetRun={() =>
+                loadTopicIntoWorkspace(activeTopic, { openWhiteboard: false })
+              }
+              isLoading={isLoadingTutor}
+              isLoadingTool={isLoadingTool}
+              offTopicWarning={offTopicWarning}
+              onDismissWarning={() => setOffTopicWarning(null)}
+              errorMessage={errorMessage}
+              onDismissError={() => setErrorMessage(null)}
+            />
+          </div>
+        </div>
+      </main>
+
+      {/* "+ Add Topic" Modal */}
+      {isAddModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-topic-modal-title"
+          onClick={() => !isCreatingTopic && setIsAddModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1E16]/45 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#EAD5C8] bg-white p-5 shadow-2xl md:p-6"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#F3E2D8] pb-3">
+              <div>
+                <h2
+                  id="add-topic-modal-title"
+                  className="text-lg font-extrabold text-[#2B1E16]"
+                >
+                  + Add Topic &amp; Notes
+                </h2>
+                <p className="mt-0.5 text-xs text-[#6E5347]">
+                  Enter any topic or paste your own notes to start with a ready
+                  example question &amp; interactive Whiteboard.
+                </p>
+              </div>
               <button
-                key={preset.id}
                 type="button"
-                onClick={() => launchPlaygroundWithCard(preset)}
-                className="group flex min-h-12 cursor-pointer flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-white p-4 text-left shadow-[0_8px_30px_rgba(0,0,0,0.04)] transition hover:-translate-y-1 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 md:p-6"
+                onClick={() => !isCreatingTopic && setIsAddModalOpen(false)}
+                className="min-h-10 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold text-[#6E5347] hover:bg-[#FFF8F4]"
               >
-                <div>
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeStyle}`}
-                  >
-                    {subjectLabel}
-                  </span>
-                  <h3 className="mt-3 text-base font-extrabold text-slate-900">
-                    {preset.title}
-                  </h3>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                    {preset.subtitle}
-                  </p>
-                </div>
-                <div className="mt-4 flex items-center justify-between text-xs font-bold text-slate-800 group-hover:text-blue-600">
-                  <span>{preset.checkpoints.length} checkpoints</span>
-                  <span>Start 3-Turn Run →</span>
-                </div>
+                Close
               </button>
-            );
-          })}
-        </div>
-      </section>
+            </div>
 
-      <footer className="mx-auto max-w-6xl p-4 pt-4 pb-24 sm:pb-14 md:px-6 lg:px-8">
-        <div className="tinycrew-card flex flex-col items-start justify-between gap-4 px-5 py-5 text-xs text-slate-600 lg:flex-row lg:items-center lg:px-6">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StudyCrewAvatar memberId="sprout" size="sm" />
-            <span className="font-extrabold text-slate-900">StudyCrew AI</span>
-            <span className="text-slate-400">·</span>
-            <span>Teach, Don&apos;t Tell · Socratic &amp; AlgoVision Tutor</span>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="add-topic-subject"
+                  className="block text-xs font-bold text-[#2B1E16]"
+                >
+                  Subject
+                </label>
+                <select
+                  id="add-topic-subject"
+                  value={newSubject}
+                  onChange={(e) =>
+                    setNewSubject(e.target.value as SubjectDomain)
+                  }
+                  className="mt-1 min-h-12 w-full rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3 py-2 text-base font-semibold text-[#2B1E16] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 sm:text-sm"
+                >
+                  {SUBJECT_DOMAINS.map((domain) => (
+                    <option key={domain} value={domain}>
+                      {domain}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-topic-name"
+                  className="block text-xs font-bold text-[#2B1E16]"
+                >
+                  Topic Name
+                </label>
+                <input
+                  id="add-topic-name"
+                  type="text"
+                  value={newTopicName}
+                  onChange={(e) => setNewTopicName(e.target.value)}
+                  placeholder={'e.g., "Binary Search", "Recursion", "Ohm\'s Law", "French Revolution"'}
+                  className="mt-1 min-h-12 w-full rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2 text-base text-[#2B1E16] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 sm:text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="add-topic-notes"
+                  className="block text-xs font-bold text-[#2B1E16]"
+                >
+                  Study Notes (Optional)
+                </label>
+                <textarea
+                  id="add-topic-notes"
+                  rows={4}
+                  value={newTopicNotes}
+                  onChange={(e) => setNewTopicNotes(e.target.value)}
+                  placeholder="Paste your notes here (optional) — AI will use your notes to explain and quiz you"
+                  className="mt-1 w-full rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2.5 text-base text-[#2B1E16] placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 sm:text-sm"
+                />
+              </div>
+
+              {addModalError && (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+                >
+                  <p>{addModalError}</p>
+                  <button
+                    type="button"
+                    onClick={handleOfflineFallbackTopic}
+                    className="mt-1.5 cursor-pointer font-bold text-rose-800 underline"
+                  >
+                    Use Notes Offline Instead →
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse gap-2 border-t border-[#F3E2D8] pt-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={isCreatingTopic}
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="min-h-12 cursor-pointer rounded-xl border border-[#EAD5C8] bg-white px-4 py-2.5 text-xs font-bold text-[#5B4236] hover:bg-[#FFF8F4]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isCreatingTopic}
+                  onClick={() => void handleCreateTopic()}
+                  className="min-h-12 cursor-pointer rounded-xl bg-[#D96B43] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isCreatingTopic
+                    ? "Building Topic & Whiteboard..."
+                    : "Create & Start Studying"}
+                </button>
+              </div>
+            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4 font-semibold">
-            <a
-              href="#live-demo"
-              className="inline-flex min-h-12 items-center hover:text-slate-900"
-            >
-              Live Demo
-            </a>
-            <a
-              href="#subjects"
-              className="inline-flex min-h-12 items-center hover:text-slate-900"
-            >
-              Subjects
-            </a>
-            <Link
-              href="/playground"
-              className="inline-flex min-h-12 items-center text-blue-600 hover:underline"
-            >
-              Launch Study Sandbox
-            </Link>
-          </div>
         </div>
-      </footer>
+      )}
 
-      <CustomTopicModal
-        isOpen={isCustomModalOpen}
-        onClose={() => setIsCustomModalOpen(false)}
-        onTopicCreated={launchPlaygroundWithCard}
-        variant="tinycrew"
+      <GeminiKeyModal
+        isOpen={isKeyModalOpen}
+        onClose={() => setIsKeyModalOpen(false)}
+        onKeyStatusChange={({ hasPersonalKey: hasKey }) =>
+          setHasPersonalKey(hasKey)
+        }
       />
     </div>
   );

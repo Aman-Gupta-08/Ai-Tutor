@@ -7,6 +7,8 @@ import type {
   ConceptCheckpoint,
   SubjectDomain,
   VisualStep,
+  WhiteboardData,
+  WhiteboardMode,
 } from "./types";
 
 export const SUBJECT_DOMAINS: readonly SubjectDomain[] = [
@@ -41,6 +43,39 @@ export const BINARY_SEARCH_SUBJECT_CARD: ConceptCardData = {
       ],
     },
   })),
+  whiteboard: {
+    title: "Binary Search Dry-Run on [3, 8, 12, 17, 23, 31, 38, 42, 56]",
+    subject: "DSA & Coding",
+    mode: "code_trace",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Iteration 1 · Initial Window",
+        visualBox:
+          "low=0  high=8 -> mid = floor((0+8)/2) = 4\narray[4] = 23  |  31 > 23  =>  low = 5",
+        explanation:
+          "Start across indices 0..8. Since target 31 > 23, discard left half 0..4.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Iteration 2 · Narrow Right Half",
+        visualBox:
+          "low=5  high=8 -> mid = floor((5+8)/2) = 6\narray[6] = 38  |  31 < 38  =>  high = 5",
+        explanation:
+          "Narrow window to 5..8. Since target 31 < 38, discard indices 6..8.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Iteration 3 · Exact Match",
+        visualBox:
+          "low=5  high=5 -> mid = floor((5+5)/2) = 5\narray[5] = 31 === 31  =>  RETURN INDEX 5",
+        explanation:
+          "Found target 31 at index 5 in 3 middle comparisons instead of 6 linear scans.",
+      },
+    ],
+    finalTakeaway:
+      "Halving the search interval each step solves Binary Search in O(log n) time and O(1) extra space.",
+  },
 };
 
 export const CODING_STACK_CARD: ConceptCardData = {
@@ -132,6 +167,37 @@ export const CODING_STACK_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Trace the stack contents on \"{[()]}\" and explain why \"([)]\" fails.",
+  whiteboard: {
+    title: "Balanced Parentheses Stack Trace",
+    subject: "DSA & Coding",
+    mode: "code_trace",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Push Openers Left-to-Right",
+        visualBox: "Read '{', '[', '('  =>  Stack: [ '{', '[', '(' ] (top = '(')",
+        explanation:
+          "Push every opening bracket so the innermost unclosed opener stays on top.",
+      },
+      {
+        stepNumber: 2,
+        heading: "LIFO Pop & Verify",
+        visualBox:
+          "')' matches '(' -> pop\n']' matches '[' -> pop\n'}' matches '{' -> []",
+        explanation:
+          "Each closing bracket matches and pops the top item; empty stack confirms valid nesting.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Mismatch Case: \"([)]\"",
+        visualBox: "Stack: [ '(', '[' ]  |  Next char = ')' != top '['  =>  FALSE",
+        explanation:
+          "A mismatched stack top fails immediately in O(n) single pass.",
+      },
+    ],
+    finalTakeaway:
+      "A LIFO stack validates nested pairs in O(n) time and rejects cross-nested brackets as soon as a closer disagrees with top.",
+  },
 };
 
 export const MATH_QUADRATIC_CARD: ConceptCardData = {
@@ -218,6 +284,36 @@ export const MATH_QUADRATIC_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Compute the discriminant of 2x^2 - 7x + 3 = 0, factor the quadratic, and solve for x.",
+  whiteboard: {
+    title: "Factoring & Discriminant · 2x^2 - 7x + 3 = 0",
+    subject: "Mathematics",
+    mode: "formula",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Check Root Count via Discriminant",
+        visualBox: "a=2, b=-7, c=3\nD = b^2 - 4ac = (-7)^2 - 4(2)(3) = 49 - 24 = 25 > 0",
+        explanation:
+          "Because D = 25 > 0, the quadratic has 2 distinct rational real roots.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Split Middle Term & Factor",
+        visualBox: "a*c = 6, b = -7 -> (-6, -1)\n2x^2 - 6x - x + 3 = (2x - 1)(x - 3) = 0",
+        explanation:
+          "Group pairs with common factors 2x and -1 to reveal shared factor (x - 3).",
+      },
+      {
+        stepNumber: 3,
+        heading: "Zero Product Property",
+        visualBox: "2x - 1 = 0 => x = 1/2\nx - 3 = 0  => x = 3",
+        explanation:
+          "If a product equals zero, at least one factor equals zero.",
+      },
+    ],
+    finalTakeaway:
+      "Always inspect D = b^2 - 4ac first, then split bx using factors of a*c to solve cleanly.",
+  },
 };
 
 export const PHYSICS_NEWTON_CARD: ConceptCardData = {
@@ -296,6 +392,36 @@ export const PHYSICS_NEWTON_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Find F_net, acceleration a, and the box's speed after 4 seconds.",
+  whiteboard: {
+    title: "Free-Body Force Balance & Kinematics (5 kg Box)",
+    subject: "Physics",
+    mode: "formula",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Resolve Net Horizontal Force",
+        visualBox: "<-- 10 N (friction)   [ 5 kg ]   30 N (push) -->\nF_net = 30 N - 10 N = 20 N",
+        explanation:
+          "Subtract opposing kinetic friction before applying Newton's Second Law.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Solve Acceleration",
+        visualBox: "F_net = m * a  =>  a = 20 N / 5 kg = 4 m/s^2",
+        explanation:
+          "Acceleration is proportional to net force and inversely proportional to mass.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Velocity After t = 4 s",
+        visualBox: "v = v_0 + a * t = 0 + (4 m/s^2)(4 s) = 16 m/s",
+        explanation:
+          "With constant acceleration from rest, speed grows linearly by 4 m/s every second.",
+      },
+    ],
+    finalTakeaway:
+      "Always compute vector net force F_net first; never plug a single applied force straight into F = m*a when friction acts.",
+  },
 };
 
 export const CHEMISTRY_STOICHIOMETRY_CARD: ConceptCardData = {
@@ -382,6 +508,36 @@ export const CHEMISTRY_STOICHIOMETRY_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Identify the limiting reactant, moles of H2O formed, and moles of excess reactant left over.",
+  whiteboard: {
+    title: "Limiting Reactant Ratio · 2 H2 + O2 -> 2 H2O",
+    subject: "Chemistry",
+    mode: "diagram",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Read Balanced Mole Ratio",
+        visualBox: "Equation: [ 2 mol H2 ] + [ 1 mol O2 ]  ==>  [ 2 mol H2O ]\nGiven:    6 mol H2   +   2 mol O2",
+        explanation:
+          "Every 1 mole of O2 requires exactly 2 moles of H2 to react.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Find Limiting Reactant",
+        visualBox: "2 mol O2 needs 4 mol H2 (we have 6 mol H2)\n=> O2 runs out first (Limiting) | H2 is Excess",
+        explanation:
+          "Comparing needed vs available moles reveals O2 caps the reaction.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Yield & Excess Leftover",
+        visualBox: "H2O made = 2 mol O2 * (2/1) = 4 mol H2O\nH2 left  = 6 mol - 4 mol = 2 mol H2",
+        explanation:
+          "Use the limiting reactant to compute theoretical yield and subtract consumed H2.",
+      },
+    ],
+    finalTakeaway:
+      "Theoretical yield always comes from the limiting reactant, never the reactant present in excess.",
+  },
 };
 
 export const BIOLOGY_RESPIRATION_CARD: ConceptCardData = {
@@ -468,6 +624,36 @@ export const BIOLOGY_RESPIRATION_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Trace the locations and outputs of Glycolysis, Krebs Cycle, and ETC, and explain what happens when oxygen is absent.",
+  whiteboard: {
+    title: "Aerobic Cellular Respiration Pathway",
+    subject: "Biology",
+    mode: "diagram",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Stage 1 · Glycolysis (Cytoplasm)",
+        visualBox: "[ Glucose (6C) ]  ==>  [ 2 Pyruvate (3C) ] + 2 net ATP + 2 NADH",
+        explanation:
+          "Occurs in the cytosol without requiring oxygen; produces small immediate ATP.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Stage 2 · Krebs Cycle (Mitochondrial Matrix)",
+        visualBox: "[ Acetyl-CoA ]  ==>  CO2 + 2 ATP + NADH + FADH2",
+        explanation:
+          "Releases carbon dioxide and loads electron carriers for the final stage.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Stage 3 · ETC & O2 Acceptor (Inner Membrane)",
+        visualBox: "[ NADH / FADH2 ] --(H+ gradient)--> ~26-34 ATP | O2 + e- + H+ -> H2O",
+        explanation:
+          "Without O2 to accept electrons, the ETC stalls and ATP drops back to ~2 ATP/glucose.",
+      },
+    ],
+    finalTakeaway:
+      "Oxygen keeps the Electron Transport Chain flowing by acting as the terminal electron acceptor, unlocking ~30-38 total ATP per glucose.",
+  },
 };
 
 export const HISTORY_INDUSTRIAL_CARD: ConceptCardData = {
@@ -554,6 +740,36 @@ export const HISTORY_INDUSTRIAL_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Connect agricultural shifts, coal/iron, and steam power, plus one social impact of factory urbanization.",
+  whiteboard: {
+    title: "Cause-and-Effect Map · First Industrial Revolution",
+    subject: "History",
+    mode: "concept_map",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Agricultural Shift -> Workforce",
+        visualBox: "[ Crop Rotation + Enclosures ]  ==>  [ Surplus Food + Displaced Rural Labor ]",
+        explanation:
+          "Higher food output grew population while enclosures pushed farm workers toward cities.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Coal, Iron & Steam Synergy",
+        visualBox: "[ Abundant Coal/Iron ] + [ Watt Steam Engine (1770s) ]  ==>  [ Mobile Factories ]",
+        explanation:
+          "Factories no longer needed rivers for waterwheels and clustered near coal and towns.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Urbanization & Labor Reform",
+        visualBox: "[ Dense Factory Cities ]  ==>  [ Harsh Shifts & Child Labor ]  ==>  [ Unions & Reform Acts ]",
+        explanation:
+          "Industrial concentration transformed social classes, housing, and workers' rights movements.",
+      },
+    ],
+    finalTakeaway:
+      "Agricultural labor shifts, natural resources, and steam mechanization reinforced each other to industrialize Britain and trigger urban reform.",
+  },
 };
 
 export const GEOGRAPHY_OROGRAPHIC_CARD: ConceptCardData = {
@@ -640,6 +856,36 @@ export const GEOGRAPHY_OROGRAPHIC_CARD: ConceptCardData = {
   ],
   starterPrompt:
     "Trace the air mass from windward ascent to leeward descent and explain why a rain shadow forms.",
+  whiteboard: {
+    title: "Cross-Section · Orographic Lift & Rain Shadow",
+    subject: "Geography",
+    mode: "diagram",
+    steps: [
+      {
+        stepNumber: 1,
+        heading: "Windward Ascent & Cooling",
+        visualBox: "Ocean Warm Moist Air  --/  Rises Windward Slope  (Expands & Cools)",
+        explanation:
+          "Forced upward motion lowers pressure so the rising air cools adiabatically.",
+      },
+      {
+        stepNumber: 2,
+        heading: "Dew Point & Windward Rain",
+        visualBox: "Air cools to Dew Point  ==>  Condensation -> Clouds -> Heavy Windward Rain",
+        explanation:
+          "Moisture condenses and precipitates before air reaches the mountain crest.",
+      },
+      {
+        stepNumber: 3,
+        heading: "Leeward Descent & Arid Shadow",
+        visualBox: "Crest  \\--> Dry Air Sinks & Compresses  ==>  Warms Up -> Rain Shadow Desert",
+        explanation:
+          "Compressing dry air raises temperature and lowers relative humidity, suppressing rain.",
+      },
+    ],
+    finalTakeaway:
+      "Mountains wring moisture out via windward cooling and leave warm, dry descending air on the leeward rain shadow.",
+  },
 };
 
 export const DEFAULT_SUBJECT_CARD: ConceptCardData = BINARY_SEARCH_SUBJECT_CARD;
@@ -659,6 +905,86 @@ export function getPresetsBySubject(
   subject: SubjectDomain
 ): readonly ConceptCardData[] {
   return SUBJECT_PRESETS.filter((card) => card.subject === subject);
+}
+
+/**
+ * Returns the primary ready-to-try default example card for a given subject.
+ */
+export function getDefaultExampleForSubject(
+  subject: SubjectDomain
+): ConceptCardData {
+  return (
+    SUBJECT_PRESETS.find((card) => card.subject === subject) ??
+    DEFAULT_SUBJECT_CARD
+  );
+}
+
+function defaultWhiteboardMode(subject?: SubjectDomain): WhiteboardMode {
+  switch (subject) {
+    case "DSA & Coding":
+      return "code_trace";
+    case "Mathematics":
+    case "Physics":
+      return "formula";
+    case "History":
+    case "Custom Notes":
+      return "concept_map";
+    default:
+      return "diagram";
+  }
+}
+
+/**
+ * Returns structured WhiteboardData from any ConceptCardData (using its explicit
+ * whiteboard if present, or synthesizing step blocks cleanly from visualSteps/notes).
+ */
+export function buildWhiteboardFromCard(card: ConceptCardData): WhiteboardData {
+  if (card.whiteboard) {
+    return card.whiteboard;
+  }
+
+  const subject = card.subject ?? "Custom Notes";
+  const mode = defaultWhiteboardMode(card.subject);
+
+  if (card.visualSteps && card.visualSteps.length > 0) {
+    return {
+      title: card.title,
+      subject,
+      mode,
+      steps: card.visualSteps.map((step) => {
+        const { highlights } = step;
+        const visualBox =
+          highlights.kind === "equation"
+            ? `${highlights.before ?? ""}  ==>  ${highlights.after ?? ""}`.trim()
+            : highlights.kind === "reaction"
+              ? `${highlights.reactants ?? ""}  -->  ${highlights.products ?? ""}`.trim()
+              : highlights.kind === "array_pointers"
+                ? `low=${highlights.low ?? "?"}  mid=${highlights.mid ?? "?"}  high=${highlights.high ?? "?"}  val=${highlights.inspectedValue ?? "?"}`
+                : `${highlights.nodeLabel ?? step.title}${highlights.relation ? `\n-> ${highlights.relation}` : ""}`;
+
+        return {
+          stepNumber: step.stepNumber,
+          heading: step.title,
+          visualBox,
+          explanation: step.description,
+        };
+      }),
+      finalTakeaway: card.subtitle,
+    };
+  }
+
+  return {
+    title: card.title,
+    subject,
+    mode,
+    steps: card.learningNotes.slice(0, 4).map((note, idx) => ({
+      stepNumber: idx + 1,
+      heading: `Step ${idx + 1}`,
+      visualBox: note,
+      explanation: card.checkpoints[idx]?.description ?? note,
+    })),
+    finalTakeaway: card.subtitle,
+  };
 }
 
 /**
@@ -713,7 +1039,7 @@ export function buildCustomSubjectCard(params: {
       ...checkpoints.map((cp, idx) => `${idx + 1}. ${cp.description}`),
     ].join("\n");
 
-  return {
+  const builtCard: ConceptCardData = {
     id: `custom-${Date.now()}`,
     subject: params.subject ?? "Custom Notes",
     title,
@@ -724,5 +1050,10 @@ export function buildCustomSubjectCard(params: {
     referenceSolution,
     visualSteps: buildVisualStepsFromNotes(learningNotes),
     starterPrompt: `Explain your answer to: ${practiceQuestion}`,
+  };
+
+  return {
+    ...builtCard,
+    whiteboard: buildWhiteboardFromCard(builtCard),
   };
 }
