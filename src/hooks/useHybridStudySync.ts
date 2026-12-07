@@ -16,6 +16,9 @@ import type {
 } from "@/lib/types";
 
 export const STUDENT_SESSION_STORAGE_KEY = "studyforge_student_session";
+export const STUDENT_PROFILE_STORAGE_KEY = "studyforge_student_profile";
+export const CUSTOM_TOPICS_STORAGE_KEY = "studyforge_custom_topics";
+export const ACTIVE_SESSION_STORAGE_KEY = "studyforge_active_session";
 export const HYBRID_STUDY_STORAGE_KEY = "studyforge_hybrid_study_state";
 const GUEST_ID_STORAGE_KEY = "studyforge_guest_id";
 
@@ -71,18 +74,44 @@ interface StoredStudentSessionShape {
   isGuest?: boolean;
 }
 
+interface StudyDataRowPayload {
+  user_id: string;
+  email: string | null;
+  custom_topics: unknown[];
+  active_session: Record<string, unknown>;
+  updated_at: string;
+}
+
 interface SyncApiGetResponse {
-  success: boolean;
+  ok?: boolean;
+  success?: boolean;
+  synced?: boolean;
+  localOnly?: boolean;
+  message?: string;
+  record?: StudyDataRowPayload | null;
+  data?:
+    | StudyDataRowPayload
+    | {
+        userId?: string;
+        synced?: boolean;
+        localOnly?: boolean;
+        record?: StudyDataRowPayload | null;
+      }
+    | null;
+}
+
+interface SyncApiPostResponse {
+  ok?: boolean;
+  success?: boolean;
+  synced?: boolean;
+  localOnly?: boolean;
+  message?: string;
+  updatedAt?: string;
   data?: {
-    userId: string;
-    record: {
-      user_id: string;
-      email: string | null;
-      custom_topics: unknown[];
-      active_session: Record<string, unknown>;
-      updated_at: string;
-    } | null;
-  };
+    synced?: boolean;
+    localOnly?: boolean;
+    updatedAt?: string;
+  } | null;
 }
 
 function getOrCreateGuestUserId(): string {
@@ -228,37 +257,80 @@ function mergeCustomTopics(
   return Array.from(seen.values()).slice(0, 25);
 }
 
-function readLocalStudySnapshot(): StoredHybridStudyState | null {
+function readLocalStudySnapshot(expectedUserId?: string): StoredHybridStudyState | null {
   if (typeof window === "undefined") {
     return null;
   }
   try {
     const raw = window.localStorage.getItem(HYBRID_STUDY_STORAGE_KEY);
-    if (!raw) {
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredHybridStudyState>;
+      const activeSession = parseActiveSession(parsed?.activeSession);
+      if (parsed && typeof parsed.userId === "string" && activeSession) {
+        return {
+          userId: parsed.userId,
+          email: typeof parsed.email === "string" ? parsed.email : "",
+          customTopics: parseCustomTopicsArray(parsed.customTopics),
+          activeSession,
+          dirty: Boolean(parsed.dirty),
+        };
+      }
+    }
+
+    // Fallback reconstruction from explicit modular keys
+    const rawProfile = window.localStorage.getItem(STUDENT_PROFILE_STORAGE_KEY);
+    const rawSession = window.localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+    const rawTopics = window.localStorage.getItem(CUSTOM_TOPICS_STORAGE_KEY);
+    if (!rawSession) {
       return null;
     }
-    const parsed = JSON.parse(raw) as Partial<StoredHybridStudyState>;
-    const activeSession = parseActiveSession(parsed?.activeSession);
-    if (!parsed || typeof parsed.userId !== "string" || !activeSession) {
+    const profileObj = rawProfile
+      ? (JSON.parse(rawProfile) as Partial<StudentProfileState>)
+      : null;
+    const resolvedUserId =
+      typeof profileObj?.userId === "string"
+        ? profileObj.userId
+        : expectedUserId ?? "";
+    const activeSession = parseActiveSession(JSON.parse(rawSession));
+    if (!resolvedUserId || !activeSession) {
       return null;
     }
     return {
-      userId: parsed.userId,
-      email: typeof parsed.email === "string" ? parsed.email : "",
-      customTopics: parseCustomTopicsArray(parsed.customTopics),
+      userId: resolvedUserId,
+      email: typeof profileObj?.email === "string" ? profileObj.email : "",
+      customTopics: rawTopics
+        ? parseCustomTopicsArray(JSON.parse(rawTopics))
+        : [],
       activeSession,
-      dirty: Boolean(parsed.dirty),
+      dirty: false,
     };
   } catch {
     return null;
   }
 }
 
-function writeLocalStudySnapshot(snapshot: StoredHybridStudyState): void {
+function writeLocalStudySnapshot(
+  snapshot: StoredHybridStudyState,
+  profile?: StudentProfileState
+): void {
   if (typeof window === "undefined") {
     return;
   }
   try {
+    window.localStorage.setItem(
+      CUSTOM_TOPICS_STORAGE_KEY,
+      JSON.stringify(snapshot.customTopics)
+    );
+    window.localStorage.setItem(
+      ACTIVE_SESSION_STORAGE_KEY,
+      JSON.stringify(snapshot.activeSession)
+    );
+    if (profile && profile.userId) {
+      window.localStorage.setItem(
+        STUDENT_PROFILE_STORAGE_KEY,
+        JSON.stringify(profile)
+      );
+    }
     window.localStorage.setItem(
       HYBRID_STUDY_STORAGE_KEY,
       JSON.stringify(snapshot)
@@ -298,11 +370,15 @@ export function useHybridStudySync() {
     []
   );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [lastSyncMessage, setLastSyncMessage] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [hasHydrated, setHasHydrated] = useState(false);
 
   const dirtyRef = useRef(false);
   const skipNextPersistRef = useRef(false);
   const latestSnapshotRef = useRef<StoredHybridStudyState | null>(null);
+  const studentProfileRef = useRef<StudentProfileState>(studentProfile);
+  studentProfileRef.current = studentProfile;
 
   // Build up-to-date snapshot ref for listeners & keepalive flushes
   latestSnapshotRef.current = studentProfile.userId
@@ -327,24 +403,27 @@ export function useHybridStudySync() {
   const markLocalDirty = useCallback(
     (snapshot: StoredHybridStudyState) => {
       latestSnapshotRef.current = snapshot;
-      writeLocalStudySnapshot(snapshot);
+      writeLocalStudySnapshot(snapshot, studentProfileRef.current);
     },
     []
   );
 
   const syncNow = useCallback(
-    async (options: { keepalive?: boolean; useBeacon?: boolean } = {}) => {
+    async (
+      options: { keepalive?: boolean; useBeacon?: boolean; manual?: boolean } = {}
+    ) => {
       const snapshot = latestSnapshotRef.current;
       if (!snapshot || !snapshot.userId) {
         return false;
       }
 
+      const syncTimestamp = new Date().toISOString();
       const payloadJson = JSON.stringify({
         userId: snapshot.userId,
         email: snapshot.email || null,
         customTopics: snapshot.customTopics,
         activeSession: snapshot.activeSession,
-        updatedAt: snapshot.activeSession.updatedAt,
+        updatedAt: syncTimestamp,
       });
 
       if (
@@ -354,16 +433,17 @@ export function useHybridStudySync() {
       ) {
         const queued = navigator.sendBeacon(
           "/api/sync-study",
-          new Blob([payloadJson], { type: "application/json" })
+          new Blob([payloadJson], { type: "text/plain;charset=UTF-8" })
         );
         if (queued) {
-          dirtyRef.current = false;
-          markLocalDirty({ ...snapshot, dirty: false });
           return true;
         }
       }
 
       setSyncStatus("syncing");
+      if (options.manual) {
+        setLastSyncMessage(null);
+      }
       try {
         const response = await fetch("/api/sync-study", {
           method: "POST",
@@ -374,15 +454,56 @@ export function useHybridStudySync() {
 
         if (!response.ok) {
           setSyncStatus(response.status === 503 ? "local-only" : "idle");
+          if (options.manual) {
+            setLastSyncMessage(
+              "Saved locally; could not reach Supabase right now."
+            );
+          }
+          return false;
+        }
+
+        const result = (await response
+          .json()
+          .catch(() => null)) as SyncApiPostResponse | null;
+        const isLocalOnly = Boolean(
+          result?.localOnly ||
+            result?.synced === false ||
+            result?.data?.localOnly ||
+            result?.data?.synced === false
+        );
+
+        if (isLocalOnly) {
+          setSyncStatus("local-only");
+          setLastSyncMessage(
+            result?.message ??
+              "Saved locally; run schema SQL in Supabase to enable cloud sync."
+          );
           return false;
         }
 
         dirtyRef.current = false;
         markLocalDirty({ ...snapshot, dirty: false });
         setSyncStatus("synced");
+        setLastSyncedAt(
+          result?.updatedAt ?? result?.data?.updatedAt ?? syncTimestamp
+        );
+        setLastSyncMessage(options.manual ? "Synced to Supabase Cloud ✓" : null);
         return true;
       } catch {
+        if (
+          options.keepalive &&
+          typeof navigator !== "undefined" &&
+          typeof navigator.sendBeacon === "function"
+        ) {
+          navigator.sendBeacon(
+            "/api/sync-study",
+            new Blob([payloadJson], { type: "text/plain;charset=UTF-8" })
+          );
+        }
         setSyncStatus("local-only");
+        if (options.manual) {
+          setLastSyncMessage("Saved locally; network unavailable for cloud sync.");
+        }
         return false;
       }
     },
@@ -417,18 +538,28 @@ export function useHybridStudySync() {
       resolvedUserId = getOrCreateGuestUserId();
     }
 
-    setStudentProfile({
+    const hydratedProfile: StudentProfileState = {
       userId: resolvedUserId,
       name: resolvedName,
       email: resolvedEmail,
       isGuest: resolvedIsGuest,
-    });
+    };
+    studentProfileRef.current = hydratedProfile;
+    setStudentProfile(hydratedProfile);
+    try {
+      window.localStorage.setItem(
+        STUDENT_PROFILE_STORAGE_KEY,
+        JSON.stringify(hydratedProfile)
+      );
+    } catch {
+      // Ignore storage errors
+    }
 
     const querySubject = resolveSubjectFromString(
       new URLSearchParams(window.location.search).get("subject")
     );
 
-    const localSnapshot = readLocalStudySnapshot();
+    const localSnapshot = readLocalStudySnapshot(resolvedUserId);
     const matchesUser =
       localSnapshot !== null && localSnapshot.userId === resolvedUserId;
 
@@ -487,8 +618,40 @@ export function useHybridStudySync() {
           return;
         }
         const payload = (await response.json()) as SyncApiGetResponse;
-        const record = payload.data?.record;
+        const nestedData =
+          payload.data &&
+          typeof payload.data === "object" &&
+          !Array.isArray(payload.data)
+            ? payload.data
+            : null;
+        const isLocalOnly = Boolean(
+          payload.localOnly ||
+            payload.synced === false ||
+            (nestedData &&
+              "localOnly" in nestedData &&
+              nestedData.localOnly) ||
+            (nestedData &&
+              "synced" in nestedData &&
+              nestedData.synced === false)
+        );
+        if (isLocalOnly || cancelled) {
+          if (!cancelled && isLocalOnly) {
+            setSyncStatus("local-only");
+            if (typeof payload.message === "string") {
+              setLastSyncMessage(payload.message);
+            }
+          }
+          return;
+        }
+        const record =
+          payload.record ??
+          (nestedData && "user_id" in nestedData
+            ? (nestedData as StudyDataRowPayload)
+            : nestedData && "record" in nestedData
+              ? (nestedData.record ?? null)
+              : null);
         if (!record || cancelled) {
+          setSyncStatus("synced");
           return;
         }
 
@@ -610,7 +773,7 @@ export function useHybridStudySync() {
 
     function handlePageHide() {
       if (dirtyRef.current) {
-        void syncNow({ keepalive: true, useBeacon: true });
+        void syncNow({ keepalive: true });
       }
     }
 
@@ -647,6 +810,9 @@ export function useHybridStudySync() {
       }
       try {
         window.localStorage.removeItem(STUDENT_SESSION_STORAGE_KEY);
+        window.localStorage.removeItem(STUDENT_PROFILE_STORAGE_KEY);
+        window.localStorage.removeItem(CUSTOM_TOPICS_STORAGE_KEY);
+        window.localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
         window.localStorage.removeItem(HYBRID_STUDY_STORAGE_KEY);
       } catch {
         // Ignore storage errors
@@ -676,6 +842,8 @@ export function useHybridStudySync() {
     customTopics,
     registerCustomTopic,
     syncStatus,
+    lastSyncMessage,
+    lastSyncedAt,
     syncNow,
     logoutAndSync,
   };

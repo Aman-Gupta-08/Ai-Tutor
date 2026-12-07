@@ -1,5 +1,32 @@
-import { jsonError, jsonSuccess } from "@/lib/apiHelpers";
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { jsonError } from "@/lib/apiHelpers";
+import {
+  ensureStudyTableExists,
+  getSupabaseAdmin,
+  invalidateStudyTableCache,
+  isMissingTableError,
+} from "@/lib/supabaseAdmin";
+
+const LOCAL_ONLY_MESSAGE =
+  "Saved locally; run schema SQL in Supabase to enable cloud sync.";
+
+function localOnlyResponse(
+  extraData: Record<string, unknown>,
+  reason?: string
+): Response {
+  return Response.json(
+    {
+      ok: true,
+      success: true,
+      synced: false,
+      localOnly: true,
+      ...(reason ? { reason } : {}),
+      message: LOCAL_ONLY_MESSAGE,
+      ...extraData,
+      data: extraData.record !== undefined ? extraData.record : null,
+    },
+    { status: 200 }
+  );
+}
 
 export const maxDuration = 30;
 
@@ -110,9 +137,14 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
+  const tableState = await ensureStudyTableExists();
+  if (!tableState.ready) {
+    return localOnlyResponse({ userId, record: null }, tableState.reason);
+  }
+
   const admin = getSupabaseAdmin();
   if (!admin.ok) {
-    return jsonError(503, admin.code, admin.message);
+    return localOnlyResponse({ userId, record: null }, admin.code);
   }
 
   try {
@@ -123,6 +155,13 @@ export async function GET(request: Request): Promise<Response> {
       .maybeSingle();
 
     if (error) {
+      if (isMissingTableError(error)) {
+        invalidateStudyTableCache();
+        return localOnlyResponse(
+          { userId, record: null },
+          "TABLE_NOT_INITIALIZED"
+        );
+      }
       console.error("[api/sync-study] GET error:", error);
       return jsonError(
         502,
@@ -131,10 +170,18 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
-    return jsonSuccess({
-      userId,
-      record: data ?? null,
-    });
+    return Response.json(
+      {
+        ok: true,
+        success: true,
+        synced: true,
+        localOnly: false,
+        userId,
+        data: data ?? null,
+        record: data ?? null,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("[api/sync-study] Unexpected GET error:", error);
     return jsonError(
@@ -161,11 +208,6 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const admin = getSupabaseAdmin();
-  if (!admin.ok) {
-    return jsonError(503, admin.code, admin.message);
-  }
-
   const email = normalizeEmail(body.email);
   const customTopics = normalizeCustomTopics(body.customTopics);
   const activeSession = normalizeActiveSession(body.activeSession);
@@ -173,6 +215,16 @@ export async function POST(request: Request): Promise<Response> {
     typeof body.updatedAt === "string" && !Number.isNaN(Date.parse(body.updatedAt))
       ? new Date(body.updatedAt).toISOString()
       : new Date().toISOString();
+
+  const tableState = await ensureStudyTableExists();
+  if (!tableState.ready) {
+    return localOnlyResponse({ userId, updatedAt }, tableState.reason);
+  }
+
+  const admin = getSupabaseAdmin();
+  if (!admin.ok) {
+    return localOnlyResponse({ userId, updatedAt }, admin.code);
+  }
 
   try {
     const { error } = await admin.client
@@ -189,6 +241,13 @@ export async function POST(request: Request): Promise<Response> {
       );
 
     if (error) {
+      if (isMissingTableError(error)) {
+        invalidateStudyTableCache();
+        return localOnlyResponse(
+          { userId, updatedAt },
+          "TABLE_NOT_INITIALIZED"
+        );
+      }
       console.error("[api/sync-study] POST upsert error:", error);
       return jsonError(
         502,
@@ -197,11 +256,23 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    return jsonSuccess({
-      synced: true,
-      userId,
-      updatedAt,
-    });
+    return Response.json(
+      {
+        ok: true,
+        success: true,
+        synced: true,
+        localOnly: false,
+        userId,
+        updatedAt,
+        data: {
+          synced: true,
+          localOnly: false,
+          userId,
+          updatedAt,
+        },
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("[api/sync-study] Unexpected POST error:", error);
     return jsonError(

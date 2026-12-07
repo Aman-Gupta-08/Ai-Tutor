@@ -27,7 +27,7 @@
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript
 - **Styling:** Tailwind CSS v4
 - **AI Inference:** GroqCloud Chat Completions API (`openai/gpt-oss-120b` JSON object mode)
-- **Database & Sync:** PostgreSQL via `@supabase/supabase-js` (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`, server-side only)
+- **Database & ORM:** PostgreSQL via `@supabase/server` + `@supabase/supabase-js` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`) and Prisma ORM (`prisma` + `@prisma/client`, [`prisma/schema.prisma`](./prisma/schema.prisma))
 - **Testing:** Node.js built-in test runner (`node --test`)
 
 ---
@@ -44,7 +44,7 @@ PostgreSQL schema migrations are version-controlled under [`supabase/migrations/
 2. Go to **Project Settings -> Integrations -> GitHub**.
 3. Connect this GitHub repository and select **`main`** as the production branch.
 4. Ensure automatic branching/deployment is enabled—whenever new files in `supabase/migrations/*.sql` are pushed to `main`, Supabase automatically runs and applies the pending SQL migrations to your database.
-5. Copy your project's **Project URL** (`SUPABASE_URL`) and server **Secret Key** (`SUPABASE_SECRET_KEY`, never expose with `NEXT_PUBLIC_`) into `.env.local` and your Vercel Environment Variables.
+5. Copy your project's **Project URL** (`SUPABASE_URL`), **Publishable Key** (`SUPABASE_PUBLISHABLE_KEY`), **JWKS URL** (`SUPABASE_JWKS_URL`), and unmasked server **Secret Key** (`SUPABASE_SECRET_KEY`, never expose with `NEXT_PUBLIC_`) into `.env.local` and your Vercel Environment Variables.
 
 ---
 
@@ -65,15 +65,26 @@ PostgreSQL schema migrations are version-controlled under [`supabase/migrations/
 
    # Optional: enable Supabase cloud persistence alongside localStorage
    SUPABASE_URL=https://your-project-ref.supabase.co
-   SUPABASE_SECRET_KEY=your_supabase_secret_key_here
+   SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_publishable_key_here
+   SUPABASE_SECRET_KEY=sb_secret_your_unmasked_secret_key_here
+   SUPABASE_JWKS_URL=https://your-project-ref.supabase.co/auth/v1/.well-known/jwks.json
+
+   # Optional: Direct Postgres / Prisma ORM connection via Supabase poolers
+   DATABASE_URL="postgresql://postgres.your-project-ref:[YOUR-PASSWORD]@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
+   DIRECT_URL="postgresql://postgres.your-project-ref:[YOUR-PASSWORD]@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres"
    ```
-3. Run the development server:
+3. Generate the Prisma Client (and push [`prisma/schema.prisma`](./prisma/schema.prisma) once your database password is set):
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   ```
+4. Run the development server:
    ```bash
    npm run dev
    ```
    Open [http://localhost:3000](http://localhost:3000).
 
-4. Verify linting, types, unit tests, and production build:
+5. Verify linting, types, unit tests, and production build:
    ```bash
    npm run lint
    npm run typecheck

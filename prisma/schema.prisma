@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// Maps to `public.user_study_data` created in supabase/migrations/20261207000000_create_user_study_data.sql.
+model UserStudyData {
+  userId        String   @id @map("user_id")
+  email         String?
+  customTopics  Json     @default("[]") @map("custom_topics")
+  activeSession Json     @default("{}") @map("active_session")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([updatedAt(sort: Desc)], map: "idx_user_study_data_updated_at")
+  @@map("user_study_data")
+}

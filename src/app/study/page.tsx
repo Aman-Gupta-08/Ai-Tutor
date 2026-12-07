@@ -88,6 +88,9 @@ export default function StudyWorkspacePage() {
     customTopics,
     registerCustomTopic,
     syncStatus,
+    lastSyncMessage,
+    lastSyncedAt,
+    syncNow,
     logoutAndSync,
   } = useHybridStudySync();
 
@@ -465,13 +468,39 @@ export default function StudyWorkspacePage() {
                   : `Hi, ${studentProfile.name}`}
               </span>
 
-              <span className="rounded-full border border-[#D7E8E0] bg-[#F3F9F6] px-2.5 py-0.5 font-semibold text-[#4B6158]">
+              <span
+                title={
+                  lastSyncedAt
+                    ? `Last synced: ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                    : lastSyncMessage ?? "Changes save immediately to localStorage"
+                }
+                className={`rounded-full border px-2.5 py-0.5 font-semibold ${
+                  syncStatus === "synced"
+                    ? "border-[#A7DFC5] bg-[#E8F5EF] text-[#133A2C]"
+                    : "border-[#D7E8E0] bg-[#F3F9F6] text-[#4B6158]"
+                }`}
+              >
                 {syncStatus === "syncing"
                   ? "Syncing..."
                   : syncStatus === "synced"
-                    ? "Synced to Cloud"
-                    : "Saved Locally"}
+                    ? "Cloud Synced ✓"
+                    : "Local Saved · Syncs on Exit"}
               </span>
+
+              <button
+                type="button"
+                onClick={() => void syncNow({ manual: true })}
+                disabled={syncStatus === "syncing"}
+                className="cursor-pointer rounded-full border border-[#247A57]/35 bg-white px-2.5 py-0.5 font-bold text-[#133A2C] transition hover:border-[#247A57] hover:bg-[#E8F5EF] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Sync Now
+              </button>
+
+              {lastSyncMessage && (
+                <span className="font-medium text-[#4B6158]">
+                  {lastSyncMessage}
+                </span>
+              )}
 
               {subjectExamples.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5">
