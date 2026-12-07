@@ -2,6 +2,31 @@
 
 :root {
   color-scheme: light;
+
+  /* StudyForge Editorial Palette (StudyFetch-inspired Mint-Sage & Forest Emerald) */
+  --sf-white: #ffffff;
+  --sf-mint-tint: #edf6f2;
+  --sf-mint-soft: #f3f9f6;
+  --sf-emerald-deep: #133a2c;
+  --sf-emerald-forest: #1e5641;
+  --sf-emerald-footer: #0f2e23;
+  --sf-emerald-accent: #247a57;
+  --sf-sage-banner: #5f7a70;
+  --sf-sage-border: #d7e8e0;
+
+  --sf-ink: #14241e;
+  --sf-ink-muted: #4b6158;
+  --sf-ink-subtle: #667c73;
+
+  --sf-pastel-mint: #e8f5ef;
+  --sf-pastel-cream: #fdf6e9;
+  --sf-pastel-rose: #fceef2;
+  --sf-pastel-sky: #ebf4fc;
+
+  --sf-shadow-card: 0 12px 36px rgba(19, 58, 44, 0.06);
+  --sf-shadow-hero: 0 24px 60px rgba(19, 58, 44, 0.1);
+
+  /* Preserved internal workspace tokens */
   --tc-canvas: #f8f9fb;
   --tc-card: #ffffff;
   --tc-border: #e5e7eb;
@@ -20,10 +45,11 @@ html {
 }
 
 body {
-  background-color: var(--tc-canvas);
-  color: var(--tc-ink);
+  background-color: var(--sf-white);
+  color: var(--sf-ink);
   font-family:
     var(--font-jakarta),
+    "Inter",
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -31,6 +57,62 @@ body {
     "Segoe UI",
     Roboto,
     sans-serif;
+}
+
+.sf-hero-gradient {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(36, 122, 87, 0.1) 0%, transparent 44%),
+    radial-gradient(circle at 14% 24%, rgba(215, 232, 224, 0.55) 0%, transparent 48%),
+    linear-gradient(180deg, #edf6f2 0%, #f3f9f6 62%, #ffffff 100%);
+}
+
+.sf-sage-band {
+  background: linear-gradient(135deg, #5f7a70 0%, #3d5d51 52%, #1e5641 100%);
+}
+
+.sf-card {
+  background-color: var(--sf-white);
+  border: 1px solid var(--sf-sage-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--sf-shadow-card);
+}
+
+.sf-hero-frame {
+  background-color: var(--sf-white);
+  border: 1px solid var(--sf-sage-border);
+  border-radius: 1.75rem;
+  box-shadow: var(--sf-shadow-hero);
+}
+
+.sf-btn-primary {
+  background-color: var(--sf-emerald-deep);
+  color: var(--sf-white);
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sf-btn-primary:hover {
+  background-color: var(--sf-emerald-forest);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(19, 58, 44, 0.18);
+}
+
+.sf-btn-secondary {
+  background-color: var(--sf-white);
+  color: var(--sf-ink);
+  border: 1px solid var(--sf-sage-border);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.sf-btn-secondary:hover {
+  background-color: var(--sf-mint-tint);
+  border-color: var(--sf-emerald-accent);
+  transform: translateY(-1px);
 }
 
 .tinycrew-card {

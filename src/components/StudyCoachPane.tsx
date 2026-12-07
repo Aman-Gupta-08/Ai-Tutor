@@ -32,7 +32,7 @@ function formatActionBadge(badge?: string): string | undefined {
     return "Whiteboard Updated";
   }
   if (badge === "Redirect") {
-    return "Stay focused on your topic!";
+    return "Topic-Focus Guardrail";
   }
   if (badge === "Auto-Revealed Solution" || badge === "Worked Solution") {
     return "Hint 3/3 → Full Answer Revealed";
@@ -51,24 +51,24 @@ function formatActionBadge(badge?: string): string | undefined {
 
 function getBadgeStyle(formattedBadge?: string): string {
   if (!formattedBadge) {
-    return "bg-[#FFF8F4] text-[#5B4236]";
+    return "bg-[#EDF6F2] text-[#4B6158]";
   }
   if (formattedBadge === "Demonstrated Understanding") {
-    return "bg-emerald-100 text-emerald-900";
+    return "bg-[#133A2C] text-white";
   }
   if (formattedBadge === "Whiteboard Updated") {
-    return "bg-blue-100 text-blue-900";
+    return "bg-[#E8F5EF] text-[#247A57] ring-1 ring-[#C5E3D4]";
   }
   if (formattedBadge.startsWith("Hint 1") || formattedBadge.startsWith("Hint 2")) {
-    return "bg-amber-100 text-amber-900";
+    return "bg-[#FDF6E9] text-[#14241E] ring-1 ring-[#EFE0BE]";
   }
   if (formattedBadge.includes("Full Answer Revealed")) {
-    return "bg-[#F9E6DC] text-[#C85B32]";
+    return "bg-[#1E5641] text-white";
   }
-  if (formattedBadge.includes("Stay focused")) {
+  if (formattedBadge.includes("Guardrail")) {
     return "bg-amber-200 text-amber-950";
   }
-  return "bg-[#FFF8F4] text-[#5B4236]";
+  return "bg-[#EDF6F2] text-[#4B6158]";
 }
 
 export function StudyCoachPane({
@@ -120,24 +120,25 @@ export function StudyCoachPane({
   return (
     <section
       aria-label="Study Coach and 3-Hint Answer Workspace"
-      className="flex min-w-0 flex-col rounded-3xl border border-[#EAD5C8] bg-white shadow-sm"
+      className="flex min-w-0 flex-col rounded-3xl border border-[#D7E8E0] bg-white shadow-[0_12px_36px_rgba(19,58,44,0.06)]"
     >
       {/* Top 4-Action Toolbar */}
-      <div className="space-y-3 border-b border-[#F3E2D8] p-4 md:p-5">
+      <div className="space-y-3.5 border-b border-[#D7E8E0]/80 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-extrabold text-[#2B1E16]">
-              Study Coach
+            <span className="inline-block rounded-full bg-[#E8F5EF] px-2.5 py-0.5 text-[11px] font-bold text-[#247A57]">
+              3-Hint Socratic Coach
+            </span>
+            <h2 className="mt-1 text-base font-extrabold text-[#14241E] sm:text-lg">
+              Study Coach &amp; Answer Check
             </h2>
-            <p className="text-xs text-[#6E5347]">
-              Ask for visuals, try a fresh quiz, or check your answer.
-            </p>
           </div>
+
           {runState.isCompleted ? (
             <button
               type="button"
               onClick={onResetRun}
-              className="min-h-11 cursor-pointer rounded-xl bg-[#D96B43] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#C85B32]"
+              className="min-h-11 cursor-pointer rounded-full bg-[#133A2C] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E5641]"
             >
               ↻ Try Again
             </button>
@@ -146,7 +147,7 @@ export function StudyCoachPane({
               type="button"
               disabled={busy}
               onClick={onExplainFullAnswer}
-              className="min-h-11 cursor-pointer rounded-xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2 text-xs font-bold text-[#C85B32] transition hover:border-[#D96B43] hover:bg-[#FDF2EC] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 cursor-pointer rounded-full border border-[#D7E8E0] bg-[#EDF6F2] px-4 py-2 text-xs font-bold text-[#133A2C] transition hover:border-[#247A57] hover:bg-[#E8F5EF] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Explain Full Answer
             </button>
@@ -159,7 +160,7 @@ export function StudyCoachPane({
             type="button"
             disabled={busy}
             onClick={onExplainMe}
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2.5 text-xs font-extrabold text-[#2B1E16] transition hover:border-[#D96B43] hover:bg-[#FDF2EC] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#D7E8E0] bg-[#F3F9F6] px-3.5 py-2.5 text-xs font-extrabold text-[#14241E] transition hover:border-[#247A57] hover:bg-[#E8F5EF] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>✏️ Explain Me</span>
           </button>
@@ -168,7 +169,7 @@ export function StudyCoachPane({
             type="button"
             disabled={busy}
             onClick={onQuizMe}
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2.5 text-xs font-extrabold text-[#2B1E16] transition hover:border-[#D96B43] hover:bg-[#FDF2EC] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#D7E8E0] bg-[#F3F9F6] px-3.5 py-2.5 text-xs font-extrabold text-[#14241E] transition hover:border-[#247A57] hover:bg-[#E8F5EF] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>❓ Quiz Me</span>
           </button>
@@ -177,7 +178,7 @@ export function StudyCoachPane({
             type="button"
             disabled={busy}
             onClick={onSimilarQuestion}
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2.5 text-xs font-extrabold text-[#2B1E16] transition hover:border-[#D96B43] hover:bg-[#FDF2EC] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#D7E8E0] bg-[#F3F9F6] px-3.5 py-2.5 text-xs font-extrabold text-[#14241E] transition hover:border-[#247A57] hover:bg-[#E8F5EF] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>🔁 Similar Question</span>
           </button>
@@ -186,14 +187,16 @@ export function StudyCoachPane({
             type="button"
             disabled={inputDisabled}
             onClick={onNeedHint}
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-extrabold text-amber-950 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EFE0BE] bg-[#FDF6E9] px-3.5 py-2.5 text-xs font-extrabold text-[#14241E] transition hover:border-[#D6BC88] hover:bg-[#FAF0DB] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span>💡 Need a Hint ({hintsUsed}/{MAX_HINTS})</span>
+            <span>
+              💡 Hint ({hintsUsed}/{MAX_HINTS})
+            </span>
           </button>
         </div>
 
         {/* 3-Hint Indicator Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFF8F4] px-3.5 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D7E8E0]/80 bg-[#F3F9F6] px-3.5 py-2">
           <div className="flex items-center gap-1.5">
             {[1, 2, 3].map((num) => {
               const used = num <= hintsUsed;
@@ -202,8 +205,8 @@ export function StudyCoachPane({
                   key={num}
                   className={`inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-bold transition ${
                     used
-                      ? "border-amber-300 bg-amber-100 text-amber-900"
-                      : "border-[#EAD5C8] bg-white text-[#6E5347]"
+                      ? "border-[#133A2C] bg-[#133A2C] text-white"
+                      : "border-[#D7E8E0] bg-white text-[#4B6158]"
                   }`}
                 >
                   Hint {num}
@@ -211,21 +214,21 @@ export function StudyCoachPane({
               );
             })}
           </div>
-          <span className="text-[11px] font-semibold text-[#6E5347]">
-            3 hints → Auto Answer
+          <span className="text-[11px] font-semibold text-[#247A57]">
+            3 hints → Auto Answer on Whiteboard
           </span>
         </div>
       </div>
 
       {/* Conversation & Feedback Stream */}
-      <div className="flex-1 space-y-3 p-4 md:p-5">
+      <div className="flex-1 space-y-3 p-5">
         {offTopicWarning && (
           <div
             role="alert"
             className="flex items-start justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
           >
             <div>
-              <p className="font-extrabold">Stay focused on your topic!</p>
+              <p className="font-extrabold">Study-Only Focus Guardrail</p>
               <p className="mt-0.5 text-amber-900">{offTopicWarning}</p>
             </div>
             <button
@@ -239,14 +242,14 @@ export function StudyCoachPane({
         )}
 
         {runState.messages.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#EAD5C8] bg-[#FFF8F4] p-4 text-sm leading-relaxed text-[#5B4236]">
-            <p className="font-bold text-[#2B1E16]">
-              Ready when you are · {activeTopic.title}
+          <div className="rounded-2xl border border-dashed border-[#D7E8E0] bg-[#F3F9F6] p-4 text-sm leading-relaxed text-[#4B6158]">
+            <p className="font-extrabold text-[#14241E]">
+              Ready to coach · {activeTopic.title}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#6E5347] sm:text-sm">
-              Type your answer or code below to check it, or tap{" "}
-              <strong className="text-[#D96B43]">✏️ Explain Me</strong> to see
-              step-by-step visuals on the Whiteboard first.
+            <p className="mt-1 text-xs leading-relaxed text-[#4B6158] sm:text-sm">
+              Type your answer or code below to test your thinking, or click{" "}
+              <strong className="text-[#247A57]">✏️ Explain Me</strong> to see
+              step-by-step visuals drawn on the Whiteboard first.
             </p>
           </div>
         ) : (
@@ -256,7 +259,8 @@ export function StudyCoachPane({
               const formattedBadge = !isLearner
                 ? formatActionBadge(message.actionBadge)
                 : undefined;
-              const isRedirect = !isLearner && message.actionBadge === "Redirect";
+              const isRedirect =
+                !isLearner && message.actionBadge === "Redirect";
 
               return (
                 <div
@@ -268,16 +272,16 @@ export function StudyCoachPane({
                   <div
                     className={`min-w-0 max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       isLearner
-                        ? "bg-[#2B1E16] text-[#FFF8F4]"
+                        ? "rounded-br-sm bg-[#133A2C] text-white"
                         : isRedirect
-                          ? "border-2 border-amber-300 bg-amber-50 text-amber-950"
-                          : "border border-[#EAD5C8] bg-[#FFF8F4] text-[#2B1E16]"
+                          ? "rounded-bl-sm border-2 border-amber-300 bg-amber-50 text-amber-950"
+                          : "rounded-bl-sm border border-[#D7E8E0] bg-[#F3F9F6] text-[#14241E]"
                     }`}
                   >
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       <span
                         className={`text-[11px] font-bold tracking-wide uppercase ${
-                          isLearner ? "text-[#EAD5C8]" : "text-[#6E5347]"
+                          isLearner ? "text-[#9CE2C3]" : "text-[#247A57]"
                         }`}
                       >
                         {isLearner ? "You" : "Study Coach"}
@@ -303,12 +307,12 @@ export function StudyCoachPane({
         {busy && (
           <div
             role="status"
-            className="animate-message-in flex items-center gap-2.5 rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-4 py-3 text-xs font-bold text-[#D96B43]"
+            className="animate-message-in flex items-center gap-2.5 rounded-2xl border border-[#D7E8E0] bg-[#EDF6F2] px-4 py-3 text-xs font-bold text-[#133A2C]"
           >
             <span className="flex items-center gap-1" aria-hidden="true">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:0ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:150ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-[#D96B43] [animation-delay:300ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#247A57] [animation-delay:0ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#247A57] [animation-delay:150ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-[#247A57] [animation-delay:300ms]" />
             </span>
             {isLoadingTool
               ? "Preparing topic & question..."
@@ -336,24 +340,24 @@ export function StudyCoachPane({
           <div
             className={`animate-celebrate rounded-2xl border p-4 ${
               runState.summary.label === "Demonstrated Understanding"
-                ? "border-emerald-200 bg-emerald-50/70"
-                : "border-[#EAD5C8] bg-[#FFF8F4]"
+                ? "border-[#C5E3D4] bg-[#E8F5EF]"
+                : "border-[#D7E8E0] bg-[#F3F9F6]"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-[#2B1E16]">
+              <span className="text-xs font-extrabold text-[#14241E]">
                 {runState.summary.label}
               </span>
               {runState.autoRevealed && (
-                <span className="rounded-full bg-[#F9E6DC] px-2.5 py-0.5 text-[11px] font-bold text-[#C85B32]">
+                <span className="rounded-full bg-[#133A2C] px-2.5 py-0.5 text-[11px] font-bold text-white">
                   Hint 3/3 → Full Answer Revealed
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#5B4236] sm:text-sm">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#4B6158] sm:text-sm">
               {runState.summary.explanation}
             </p>
-            <p className="mt-2 text-xs font-semibold text-[#2B1E16]">
+            <p className="mt-2 text-xs font-bold text-[#133A2C]">
               Next: {runState.summary.nextStep}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -361,14 +365,14 @@ export function StudyCoachPane({
                 type="button"
                 onClick={onSimilarQuestion}
                 disabled={busy}
-                className="min-h-11 cursor-pointer rounded-xl border border-[#EAD5C8] bg-white px-3.5 py-2 text-xs font-bold text-[#2B1E16] hover:border-[#D96B43]"
+                className="min-h-11 cursor-pointer rounded-full border border-[#D7E8E0] bg-white px-4 py-2 text-xs font-bold text-[#14241E] transition hover:border-[#247A57] hover:bg-[#EDF6F2]"
               >
                 🔁 Try Similar Question
               </button>
               <button
                 type="button"
                 onClick={onResetRun}
-                className="min-h-11 cursor-pointer rounded-xl bg-[#D96B43] px-4 py-2 text-xs font-bold text-white hover:bg-[#C85B32]"
+                className="min-h-11 cursor-pointer rounded-full bg-[#133A2C] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1E5641]"
               >
                 Start Fresh Attempt
               </button>
@@ -382,7 +386,7 @@ export function StudyCoachPane({
       {/* Multi-line Code & Answer Composer */}
       <form
         onSubmit={handleFormSubmit}
-        className="sticky bottom-0 z-10 rounded-b-3xl border-t border-[#EAD5C8] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="sticky bottom-0 z-10 rounded-b-3xl border-t border-[#D7E8E0] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <label htmlFor="study-answer-input" className="sr-only">
           Your answer or code snippet
@@ -400,16 +404,16 @@ export function StudyCoachPane({
               ? "Run complete! Try Similar Question or Start Fresh Attempt."
               : "Type your answer, steps, or code snippet here... (Enter to submit, Shift+Enter for new line)"
           }
-          className="w-full resize-y rounded-2xl border border-[#EAD5C8] bg-[#FFF8F4] px-3.5 py-2.5 font-mono text-base text-[#2B1E16] placeholder:font-sans placeholder:text-[#9A7F72] focus:border-[#D96B43] focus:outline-none focus:ring-2 focus:ring-[#D96B43]/20 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+          className="w-full resize-y rounded-2xl border border-[#D7E8E0] bg-[#F3F9F6] px-3.5 py-2.5 font-mono text-base text-[#14241E] placeholder:font-sans placeholder:text-[#667C73] focus:border-[#247A57] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#247A57]/20 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
         />
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#6E5347]">
+          <span className="text-[11px] font-medium text-[#4B6158]">
             Shift+Enter for multi-line code · Enter to check answer
           </span>
           <button
             type="submit"
             disabled={inputDisabled}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-[#D96B43] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#C85B32] disabled:cursor-not-allowed disabled:bg-[#D9B8A6] sm:w-auto"
+            className="sf-btn-primary inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full px-6 py-2.5 text-sm font-bold shadow-sm disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {isLoading ? "Checking..." : "Check Answer →"}
           </button>
